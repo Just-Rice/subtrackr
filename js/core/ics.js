@@ -29,15 +29,24 @@ function fold(line) {
 
 function day(s) { return s.replace(/-/g, ''); }
 
-function rrule(cycle, start) {
-  const dom = Number(start.slice(8, 10));
-  /* a 29th–31st anchor would skip short months under BYMONTHDAY; the last day is closer */
-  const monthly = function (n) { return 'FREQ=MONTHLY' + (n > 1 ? ';INTERVAL=' + n : '') + (dom > 28 ? ';BYMONTHDAY=-1' : ''); };
+/* The app keeps a 29th–31st charge on that day and falls back to the month's
+   last day only when the month is shorter (dates.addMonths). BYMONTHDAY=D,-1
+   with BYSETPOS=1 says exactly that: the earlier of the anchor day and the last
+   day. anchorDay is the subscription's own day, not the export's first date,
+   which may already be clamped to the 28th. */
+function rrule(cycle, start, anchorDay) {
+  const dom = anchorDay || Number(start.slice(8, 10));
+  const byDay = dom > 28 ? ';BYMONTHDAY=' + dom + ',-1;BYSETPOS=1' : '';
+  const monthly = function (n) { return 'FREQ=MONTHLY' + (n > 1 ? ';INTERVAL=' + n : '') + byDay; };
+  /* a yearly 29 February is on the 28th in other years, not skipped */
+  const yearly = dom === 29 && start.slice(5, 7) === '02' ? 'FREQ=YEARLY;BYMONTH=2' + byDay : 'FREQ=YEARLY';
   return {
     weekly: 'FREQ=WEEKLY', fourweekly: 'FREQ=WEEKLY;INTERVAL=4',
-    monthly: monthly(1), quarterly: monthly(3), semiannual: monthly(6), yearly: 'FREQ=YEARLY'
+    monthly: monthly(1), quarterly: monthly(3), semiannual: monthly(6), yearly: yearly
   }[cycle] || monthly(1);
 }
+
+function anchorOf(s) { const d = D.parseYmd(s); return d ? d.getDate() : null; }
 
 function event(o, stamp) {
   const lines = [
@@ -61,7 +70,7 @@ function build(st, now) {
   L.activeSubs(st).forEach(function (s) {
     if (s.nextDate) {
       const start = D.nextOnOrAfter(s.nextDate, s.cycle);
-      evs.push({ uid: 'sub-' + s.id, date: start, rrule: rrule(s.cycle, start),
+      evs.push({ uid: 'sub-' + s.id, date: start, rrule: rrule(s.cycle, start, anchorOf(s.nextDate)),
         summary: s.name + ' renews — ' + M.fmtMoney(s.amount, s.cur),
         description: (s.tierName ? s.tierName + ', ' : '') + M.cycle(s.cycle).label.toLowerCase() + (s.shareCount > 1 ? ', split ' + s.shareCount + ' ways' : '') });
     }
@@ -74,7 +83,7 @@ function build(st, now) {
   st.cards.filter(function (c) { return c.active; }).forEach(function (c) {
     if (c.feeDate && c.fee > 0) {
       const start = D.nextOnOrAfter(c.feeDate, 'yearly');
-      evs.push({ uid: 'fee-' + c.id, date: start, rrule: 'FREQ=YEARLY',
+      evs.push({ uid: 'fee-' + c.id, date: start, rrule: rrule('yearly', start, anchorOf(c.feeDate)),
         summary: c.name + ' annual fee — ' + M.fmtMoney(c.fee, c.cur, { dec: 0 }), description: c.issuer });
     }
     if (c.bonus && !c.bonus.done && c.bonus.deadline && D.daysUntil(c.bonus.deadline) >= 0) {

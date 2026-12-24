@@ -43,7 +43,7 @@ test('ics: recurring events with reminders, folded and escaped', () => {
   assert.equal(count, 3);
   assert.match(text, /^BEGIN:VCALENDAR\r\n/);
   assert.match(text, /DTSTART;VALUE=DATE:20261031\r\n/, 'stale date rolled forward');
-  assert.match(text, /RRULE:FREQ=MONTHLY;BYMONTHDAY=-1/, 'a 31st anchor uses the last day');
+  assert.match(text, /RRULE:FREQ=MONTHLY;BYMONTHDAY=31,-1;BYSETPOS=1/, 'a 31st anchor: the 31st, or the last day of a shorter month');
   assert.match(text, /SUMMARY:Netflix\\, Inc\\; test renews/);
   assert.match(text, /DTSTART;VALUE=DATE:20261103/, 'trial reminder is the day before it ends');
   assert.match(text, /RRULE:FREQ=YEARLY/);
@@ -56,7 +56,24 @@ test('ics rrules per cycle', () => {
   const r = ctx.ST.ics.rrule;
   assert.equal(r('fourweekly', '2026-10-01'), 'FREQ=WEEKLY;INTERVAL=4');
   assert.equal(r('quarterly', '2026-10-15'), 'FREQ=MONTHLY;INTERVAL=3');
-  assert.equal(r('yearly', '2026-02-29'), 'FREQ=YEARLY');
+  assert.equal(r('yearly', '2026-03-15'), 'FREQ=YEARLY');
+  assert.equal(r('yearly', '2028-02-29'), 'FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29,-1;BYSETPOS=1', '29 Feb falls on the 28th in other years');
+  assert.equal(r('monthly', '2027-02-28', 29), 'FREQ=MONTHLY;BYMONTHDAY=29,-1;BYSETPOS=1', 'the 29th stays the 29th');
+  assert.equal(r('quarterly', '2027-01-30', 30), 'FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=30,-1;BYSETPOS=1');
+  assert.equal(r('monthly', '2027-03-15'), 'FREQ=MONTHLY');
+});
+
+test('ics: a month-end subscription exported in February keeps its own day', () => {
+  const ctx = load({ today: '2027-02-10' });
+  const st = state(ctx, {
+    subs: [{ id: 'a', name: 'On the 29th', amount: 5, cur: 'USD', cycle: 'monthly', nextDate: '2027-01-29' },
+           { id: 'b', name: 'On the 31st', amount: 5, cur: 'USD', cycle: 'monthly', nextDate: '2026-10-31' }]
+  });
+  const ev = ctx.ST.ics.build(st).text.split('BEGIN:VEVENT').slice(1);
+  const of = name => ev.find(e => e.includes('SUMMARY:' + name));
+  assert.match(of('On the 29th'), /DTSTART;VALUE=DATE:20270228\r\n/);
+  assert.match(of('On the 29th'), /RRULE:FREQ=MONTHLY;BYMONTHDAY=29,-1;BYSETPOS=1/, 'not every 28th from here on');
+  assert.match(of('On the 31st'), /RRULE:FREQ=MONTHLY;BYMONTHDAY=31,-1;BYSETPOS=1/);
 });
 
 test('sync: encrypt then decrypt round-trips; a wrong passphrase fails', async () => {
