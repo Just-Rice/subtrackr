@@ -1,4 +1,5 @@
-/* views/data.js — export, import, erase, exchange rates and how pricing works. */
+/* views/data.js — Settings below the display choices: the copy you keep, the
+ * lock, sync, reminders, AI, exchange rates and how pricing works. */
 
 (function (ST) {
 'use strict';
@@ -12,79 +13,75 @@ let pendingImport = null;
 
 function render() {
   const s = st();
-  const bytes = S.bytesUsed();
   const fx = s.fx && s.fx.at
     ? (function () {
         const h = (Date.now() - s.fx.at) / 3600000;
-        const when = h < 1 ? 'less than an hour ago' : h < 48 ? Math.round(h) + ' hours ago' : Math.round(h / 24) + ' days ago';
-        return 'Live rates fetched ' + esc(when) + ' from open.er-api.com. ' + Object.keys(s.fx.rates).length + ' currencies cached in this browser.';
+        const when = h < 1 ? 'less than an hour ago' : h < 48 ? U.plural(Math.round(h), 'hour') + ' ago' : Math.round(h / 24) + ' days ago';
+        return 'Checked ' + esc(when) + ' with open.er-api.com.';
       })()
-    : 'Using the built-in rate table. Rates are approximate and only affect the display currency, never a market\'s list price.';
+    : 'Using the built-in rates, which are close but not exact.';
 
   $('#dataRoot').innerHTML = '<div class="cols"><div class="col">' +
-    (ST.account ? ST.account.cardHtml() : '') +
-    (ST.lock ? ST.lock.cardHtml() : '') +
-    '<section class="card"><div class="card-head"><h2>Storage</h2></div>' +
-      '<dl class="kv">' +
-        '<dt>Subscriptions</dt><dd>' + s.subs.length + '</dd>' +
-        '<dt>Cards</dt><dd>' + s.cards.length + '</dd>' +
-        '<dt>Expenses</dt><dd>' + s.expenses.length + '</dd>' +
-        '<dt>Budgets</dt><dd>' + s.budgets.length + '</dd>' +
-        '<dt>Size</dt><dd>' + (bytes ? (bytes / 1024).toFixed(1) + ' KB' : 'not yet written') + '</dd>' +
-      '</dl>' +
-      '<p class="muted" style="margin-top:12px">Clearing site data or using a private window will lose it — export a copy if it matters.</p>' +
+    '<section class="card"><div class="card-head"><h2>Your data</h2></div>' +
+      '<p class="muted">' + kept(s) + ' Clearing this browser’s site data removes it, so keep a copy.</p>' +
       '<div class="row-btns">' +
-        '<button class="btn" type="button" id="exportBtn">Export JSON</button>' +
-        '<button class="btn" type="button" id="importBtn">Import JSON</button>' +
-        '<input type="file" id="importFile" accept="application/json,.json" hidden>' +
+        '<button class="btn" type="button" id="exportBtn">Save a copy as a file</button>' +
+        '<button class="btn" type="button" id="importBtn">Load a copy</button>' +
+        '<input type="file" id="importFile" accept="application/json,.json" aria-label="Load a copy" hidden>' +
         '<button class="btn btn-danger" type="button" id="wipeBtn">Erase everything</button>' +
       '</div></section>' +
     remindersHtml() +
+    (ST.lock ? ST.lock.cardHtml() : '') +
     '</div><div class="col">' +
-    (ST.ai ? ST.ai.cardHtml() : '') +
+    (ST.account ? ST.account.cardHtml() : '') +
     (ST.sync ? ST.sync.cardHtml() : '') +
-    '<section class="card"><div class="card-head"><h2>Exchange rates</h2></div>' +
-      '<p class="muted" style="margin:0">' + fx + '</p>' +
-      '<div class="row-btns"><button class="btn" type="button" id="fxRefresh">Refresh rates</button></div></section>' +
-    '<section class="card"><div class="card-head"><h2>How pricing works</h2></div><div class="prose">' +
-      '<p>Every catalogue price is the publisher\'s list price in the local currency of a market. Change <strong>Market</strong> and the same tier is re-quoted — Spotify Individual is priced in rupees in India and in dollars in the United States, and that is a real difference in what the publisher charges, not a currency conversion.</p>' +
-      '<p>Where a publisher\'s exact local price isn\'t in the catalogue, the price is estimated from the US price and that market\'s typical price level for digital subscriptions, then converted. Estimates are marked <span class="est-tag">est.</span></p>' +
-      '<p><strong>Show prices in</strong> only changes the currency the numbers are displayed in.</p>' +
-      '<p>Card fees, credits and earn rates are a dated snapshot of each issuer\'s published terms. Check the issuer\'s site before you apply — they change often.</p>' +
-    '</div></section></div></div>';
+    (ST.ai ? ST.ai.cardHtml() : '') +
+    '</div><section class="card"><div class="card-head"><h2>Exchange rates</h2></div>' +
+      '<p class="muted">' + fx + ' They only change how totals are shown, never what a service costs.</p>' +
+      '<div class="row-btns"><button class="btn" type="button" id="fxRefresh">Check again</button></div></section>' +
+    '<section class="card"><div class="card-head"><h2>Where the prices come from</h2></div><div class="prose">' +
+      '<p>Every price is the one the service publishes for the country you picked. Spotify Individual costs rupees in India and dollars in the United States, and those are two different prices, not one price converted.</p>' +
+      '<p>Where there is no published local price, we work one out from the US price and what that country usually pays. Those are marked <span class="est-tag">est.</span></p>' +
+      '<p>Card fees, credits and rewards are what each issuer published on the day we checked. Look at the issuer’s site before you apply.</p>' +
+    '</div></section></div>';
+}
+
+/* "You have 9 subscriptions, 2 cards and 214 purchases here." */
+function kept(s) {
+  const parts = [[s.subs, 'subscription'], [s.cards, 'card'], [s.expenses, 'purchase'], [s.budgets, 'budget']]
+    .filter(function (x) { return x[0].length; }).map(function (x) { return U.plural(x[0].length, x[1]); });
+  if (!parts.length) return 'There is nothing here yet.';
+  const bytes = S.bytesUsed();
+  return 'You have ' + ST.bill.names(parts) + ' in this browser' + (bytes ? ', ' + Math.max(1, Math.round(bytes / 1024)) + ' KB in all.' : '.');
 }
 
 function remindersHtml() {
   const state = ST.app.reminderState();
   const status = {
-    granted: 'On — you get a notification for trials ending, credits lapsing, bonus deadlines, fees and budgets when Subtrackr opens.',
-    denied: 'Blocked in this browser\'s site settings.',
-    unsupported: 'This browser cannot show notifications.',
+    granted: 'On. When you open Subtrackr it tells you about trials ending, credits running out and charges you did not expect.',
+    denied: 'Blocked in this browser’s settings for this page.',
+    unsupported: 'This browser cannot show them.',
     default: 'Off.'
   }[state];
-  return '<section class="card"><div class="card-head"><h2>Reminders and app</h2></div>' +
-    '<p class="muted" style="margin:0">' + status + ' Browsers only let a page remind you while it is open, so for reminders that always fire, ' +
-      '<a href="#/calendar">export the calendar</a> into your phone\'s calendar app.</p>' +
+  return '<section class="card"><div class="card-head"><h2>Reminders</h2></div>' +
+    '<p class="muted">' + status + ' A web page can only remind you while it is open. To be told every time, send your dates to your phone’s calendar.</p>' +
     '<div class="row-btns">' +
       (state === 'default' ? '<button class="btn" type="button" id="remindOn">Turn on reminders</button>' : '') +
+      '<button class="btn" type="button" id="icsData">Send to my calendar app</button>' +
       (ST.app.canInstall() ? '<button class="btn" type="button" id="installBtn">Install as an app</button>' : '') +
-      '<button class="btn" type="button" id="icsData">Export calendar (.ics)</button>' +
     '</div></section>';
 }
 
 function confirmImport(incoming) {
   pendingImport = incoming;
-  const n = incoming.subs.length + incoming.cards.length + incoming.expenses.length;
-  UI.openModal('Import ' + U.plural(n, 'record') + '?',
-    '<p class="sub" style="margin-bottom:6px">The file holds ' + U.plural(incoming.subs.length, 'subscription') + ', ' +
-      U.plural(incoming.cards.length, 'card') + ' and ' + U.plural(incoming.expenses.length, 'expense') + '.</p>' +
-    '<p class="sub">You have ' + U.plural(st().subs.length + st().cards.length + st().expenses.length, 'record') + ' now. ' +
-      '<strong>Merge</strong> adds the file\'s records and updates any with the same id. ' +
-      '<strong>Replace</strong> discards what is here and takes the file\'s settings too.</p>' +
+  const holds = [[incoming.subs, 'subscription'], [incoming.cards, 'card'], [incoming.expenses, 'purchase']].map(function (x) { return U.plural(x[0].length, x[1]); });
+  UI.openModal('Load this copy?',
+    '<p class="lead">It holds ' + ST.bill.names(holds) + '.</p>' +
+    '<p class="sub">Add it to what is here, or use it instead of what is here. Either way you can undo it.</p>' +
     '<div class="modal-foot">' +
       '<button class="btn" type="button" data-close>Cancel</button>' +
-      '<button class="btn" type="button" data-import="merge">Merge</button>' +
-      '<button class="btn btn-danger" type="button" data-import="replace">Replace</button>' +
+      '<button class="btn" type="button" data-import="replace">Use it instead</button>' +
+      '<button class="btn btn-primary" type="button" data-import="merge">Add it to mine</button>' +
     '</div>', { onClose: function () { pendingImport = null; } });
 }
 
@@ -92,44 +89,61 @@ function applyImport(mode) {
   const incoming = pendingImport;
   if (!incoming) return;
   pendingImport = null;
-  let msg;
-  if (mode === 'replace') {
-    ST.app.replaceState(incoming);
-    msg = 'Replaced — ' + U.plural(incoming.subs.length, 'subscription') + ' now tracked.';
-  } else {
-    const c = S.merge(st(), incoming);
-    msg = 'Merged — ' + c.added + ' new, ' + c.updated + ' updated.';
-  }
   UI.closeModal(true);
-  ST.app.save();
-  ST.app.refreshChrome();
-  ST.app.render();
-  UI.toast(msg);
+  if (mode === 'merge') {
+    ST.app.change('', function (s) {
+      const c = S.merge(s, incoming);
+      return c.added + c.updated ? 'Loaded. ' + c.added + ' new and ' + c.updated + ' updated.' : 'Loaded. You already had all of it.';
+    });
+    return;
+  }
+  const before = st();
+  function use(state, said, undo) {
+    ST.app.replaceState(state);
+    ST.app.save(said);
+    ST.app.refreshChrome();
+    ST.app.render();
+    UI.say(said, undo);
+  }
+  use(incoming, 'Loaded. You have ' + U.plural(incoming.subs.length, 'subscription') + ' now.', function () { use(before, 'Undone. It is back how it was.'); });
+}
+
+function erase() {
+  /* everything goes, sign-in and sync included: a device left signed in would
+     upload this empty state over the copy in the account at the next change */
+  (ST.account && ST.account.signedIn() ? ST.account.signOut().catch(function () { /* offline: forgotten locally anyway */ }) : Promise.resolve())
+    .then(function () { return S.eraseDevice(); })
+    .then(function () {
+      try { sessionStorage.setItem('subtrackr.erased', '1'); } catch (e) { /* no message then */ }
+      location.reload();
+    });
+}
+
+function askErase() {
+  UI.openModal('Erase everything?',
+    '<p class="lead">' + kept(st()) + '</p>' +
+    '<p>All of it goes, with your settings, the lock, and any sign-in or key kept here.' + (ST.account && ST.account.signedIn() ? ' The encrypted copy in your account stays.' : '') + '</p>' +
+    '<div class="slip slip-in"><p><strong>This is the one thing Undo can’t bring back.</strong> Save a copy first and you can change your mind.</p>' +
+      '<div class="slip-btns"><button class="btn btn-primary" type="button" id="eraseCopy">Save a copy first</button>' +
+      '<button class="btn" type="button" id="eraseGo">Erase it all</button></div></div>');
+  $('#eraseCopy').addEventListener('click', ST.app.downloadCopy);
+  $('#eraseGo').addEventListener('click', erase);
 }
 
 function wire() {
   $('#dataRoot').addEventListener('click', function (e) {
     const id = e.target.closest('button') && e.target.closest('button').id;
     if (id === 'exportBtn') {
-      UI.download('subtrackr-' + D.todayStr() + '.json', JSON.stringify(S.exportPayload(st()), null, 2), 'application/json');
+      ST.app.downloadCopy();
     } else if (id === 'importBtn') {
       $('#importFile').click();
     } else if (id === 'wipeBtn') {
-      if (!confirm('Erase everything Subtrackr keeps in this browser — subscriptions, cards, expenses, settings, the lock, ' +
-                   'and any sign-in, sync key or Gemini key? A copy in your Google account, if you sync, is kept. This cannot be undone.')) return;
-      /* everything goes, sign-in and sync included: a device left signed in would
-         upload this empty state over the copy in the account at the next change */
-      (ST.account && ST.account.signedIn() ? ST.account.signOut().catch(function () { /* offline: forgotten locally anyway */ }) : Promise.resolve())
-        .then(function () { return S.eraseDevice(); })
-        .then(function () {
-          try { sessionStorage.setItem('subtrackr.erased', '1'); } catch (e) { /* no toast then */ }
-          location.reload();
-        });
+      askErase();
     } else if (id === 'fxRefresh') {
       ST.app.refreshFx(true);
     } else if (id === 'remindOn') {
       ST.app.enableReminders().then(function (p) {
-        UI.toast(p === 'granted' ? 'Reminders on.' : 'Reminders were not allowed.');
+        UI.toast(p === 'granted' ? 'Reminders are on.' : 'This browser did not allow reminders.');
         render();
       });
     } else if (id === 'installBtn') {
@@ -149,17 +163,17 @@ function wire() {
       input.value = '';
       const text = reader.result;
       if (ST.sync && ST.sync.isEncrypted(text)) {
-        ST.sync.askPassphrase('Open the encrypted backup').then(function (p) { return ST.sync.decrypt(text, p); })
+        ST.sync.askPassphrase('What is its passphrase?').then(function (p) { return ST.sync.decrypt(text, p); })
           .then(function (payload) { confirmImport(S.parseImport(JSON.stringify(payload))); })
           .catch(function (err) { if (err.message !== 'cancelled') UI.toast(err.message); });
         return;
       }
       let incoming;
       try { incoming = S.parseImport(text); }
-      catch (err) { UI.toast('That file could not be read as a Subtrackr export.'); return; }
+      catch (err) { UI.toast('That is not a Subtrackr copy. Nothing here has changed.'); return; }
       confirmImport(incoming);
     };
-    reader.onerror = function () { input.value = ''; UI.toast('That file could not be opened.'); };
+    reader.onerror = function () { input.value = ''; UI.toast('That file would not open. Nothing here has changed.'); };
     reader.readAsText(file);
   });
 

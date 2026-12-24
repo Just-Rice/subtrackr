@@ -3,108 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Subtrackr — subscriptions, cards &amp; spending</title>
-<meta name="description" content="Track subscriptions, credit card value and everyday spending in any currency and market. Everything stays in your browser.">
+<title>Subtrackr: your month as one bill</title>
+<meta name="description" content="Your subscriptions, card fees and spending as one bill, with one keep-or-cancel question at a time. Everything stays in your browser.">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#171a1d" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#161412" media="(prefers-color-scheme: dark)">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Subtrackr">
-<meta property="og:description" content="Subscriptions priced for your market, what your credit cards actually pay you back, and where the rest of the money goes. No account, nothing uploaded.">
+<meta property="og:description" content="Your month as one bill, and one keep-or-cancel question at a time. No account, nothing uploaded.">
 <meta name="twitter:card" content="summary">
+<link rel="preload" href="fonts/schibsted-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/styles.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><rect width='28' height='28' rx='7' fill='%230f7b4f'/><path d='M8 17.5c1.2 1.4 3 2 5 2 2.6 0 4.5-1.1 4.5-3s-1.7-2.5-4.5-3c-2.6-.5-4-1.2-4-2.9C9 8.8 10.8 8 13 8c1.7 0 3.2.5 4.3 1.6' fill='none' stroke='white' stroke-width='2' stroke-linecap='round'/></svg>">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'><rect width='28' height='28' rx='5' fill='%23161412'/><path d='M8 17.5c1.2 1.4 3 2 5 2 2.6 0 4.5-1.1 4.5-3s-1.7-2.5-4.5-3c-2.6-.5-4-1.2-4-2.9C9 8.8 10.8 8 13 8c1.7 0 3.2.5 4.3 1.6' fill='none' stroke='%23FFC9B8' stroke-width='2' stroke-linecap='round'/></svg>">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 
 <div class="shell">
-  <aside class="side" id="side" aria-label="Navigation and settings">
-    <div class="brand">
-      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="currentColor"></rect><path d="M8 17.5c1.2 1.4 3 2 5 2 2.6 0 4.5-1.1 4.5-3s-1.7-2.5-4.5-3c-2.6-.5-4-1.2-4-2.9C9 8.8 10.8 8 13 8c1.7 0 3.2.5 4.3 1.6" fill="none" stroke="var(--surface)" stroke-width="2" stroke-linecap="round"></path></svg>
-      Subtrackr
+  <header class="top">
+    <div class="wrap top-row">
+      <a class="brand" href="#/overview">Subtrackr</a>
+      <nav class="top-nav" aria-label="Main">
+        <a href="#/overview" data-section="bill">Bill</a>
+        <a href="#/cards" data-section="cards">Cards</a>
+        <a href="#/spending" data-section="spending">Spending</a>
+        <a href="#/data" data-section="settings">Settings</a>
+      </nav>
+      <button class="btn" type="button" data-add>Add</button>
     </div>
-
-    <nav class="side-nav" aria-label="Main">
-      <a class="nav-link" href="#/overview" data-route="overview">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
-        Overview</a>
-      <a class="nav-link" href="#/subs" data-route="subs">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg>
-        Subscriptions <span class="nav-count" id="countSubs"></span></a>
-      <a class="nav-link" href="#/cards" data-route="cards">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/><path d="M6 15h4"/></svg>
-        Cards <span class="nav-count" id="countCards"></span></a>
-      <a class="nav-link" href="#/spending" data-route="spending">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6"/><path d="M9 12h6"/></svg>
-        Spending</a>
-      <a class="nav-link" href="#/calendar" data-route="calendar">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/><path d="M8 2v4"/><path d="M16 2v4"/></svg>
-        Calendar</a>
-      <a class="nav-link" href="#/data" data-route="data">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></svg>
-        Your data</a>
-    </nav>
-
-    <div class="side-foot">
-      <label>Market <select id="regionSelect"></select></label>
-      <label>Show prices in <select id="currencySelect"></select></label>
-      <label>Text size <select id="textSizeSelect">
-        <option value="small">Small</option><option value="medium">Medium</option>
-        <option value="large">Large</option><option value="xlarge">Extra large</option>
-      </select></label>
-      <button class="btn btn-sm" id="themeBtn" type="button">Theme: auto</button>
-      <span class="muted">Everything stays in this browser.</span>
-    </div>
-  </aside>
-  <div class="drawer-backdrop" id="drawerBackdrop" hidden></div>
+  </header>
 
   <main class="content" id="main" tabindex="-1">
+    <!-- the screens inside a section; always the same row in the same place (js/app.js) -->
+    <nav class="subnav wrap" id="subnav" aria-label="In this section" hidden></nav>
 
-    <!-- ───────────── OVERVIEW: a glance; every block opens its tab ───────────── -->
+    <!-- ───────────── BILL: the month, what is left to pay, and one question ───────────── -->
     <section class="view" id="view-overview" aria-labelledby="h-overview" hidden>
-      <div class="view-head">
-        <div><p class="eyebrow" id="todayLabel"></p><h1 id="h-overview">Overview</h1></div>
-        <div class="view-actions"><button class="btn btn-ai" type="button" data-ai-action="ask" hidden><span aria-hidden="true">✦</span> Ask about your money</button>
-          <button class="btn btn-primary" type="button" data-add>+ Add</button></div>
-      </div>
-      <div class="glance" id="glance"></div>
+      <div id="billRoot"></div>
     </section>
 
     <!-- ───────────── SUBSCRIPTIONS ───────────── -->
-    <section class="view" id="view-subs" aria-labelledby="h-subs" hidden>
-      <div class="view-head">
-        <div><p class="eyebrow" id="subsEyebrow"></p><h1 id="h-subs">Subscriptions</h1></div>
-        <div class="view-actions">
-          <a class="btn" href="#/subs/browse">Browse catalogue</a>
-          <button class="btn btn-primary" type="button" id="addCustomBtn">+ Custom</button>
-        </div>
-      </div>
-      <nav class="subtabs" aria-label="Subscriptions">
-        <a href="#/subs" data-sub="tracked">Tracked</a>
-        <a href="#/subs/browse" data-sub="browse">Browse catalogue</a>
-        <a href="#/subs/compare" data-sub="compare">Compare</a>
-      </nav>
-
+    <section class="view wrap" id="view-subs" aria-labelledby="h-subs" hidden>
       <div data-pane="tracked">
-        <div id="subStats" class="stats"></div>
-        <div id="subAdvice"></div>
+        <div id="subHero"></div>
         <section class="card">
           <div class="card-head">
-            <h2>Tracked</h2>
+            <h2 id="subListTitle">On your bill</h2>
             <div class="seg" id="subFilter" role="group" aria-label="Show">
-              <button type="button" data-filter="active" aria-pressed="true">Active</button>
-              <button type="button" data-filter="paused" aria-pressed="false">Paused</button>
+              <button type="button" data-filter="active" aria-pressed="true">On the bill</button>
+              <button type="button" data-filter="paused" aria-pressed="false">Off the bill</button>
               <button type="button" data-filter="all" aria-pressed="false">All</button>
             </div>
           </div>
           <div id="subList" class="sub-list"></div>
         </section>
+        <div id="subAdvice"></div>
         <section class="card">
           <div class="card-head">
-            <h2>Monthly cost by category</h2>
+            <h2>What it goes on</h2>
             <button class="link-btn" id="tableToggle" type="button" aria-expanded="false">Show as table</button>
           </div>
           <div id="chart" class="bar-list"></div>
@@ -113,21 +71,22 @@
       </div>
 
       <div data-pane="browse" hidden>
-        <p class="sub" style="margin-bottom:12px"><span id="catalogCount"></span> services, grouped by category and sorted by company. Prices for <strong id="browseRegionName"></strong>.</p>
+        <div class="view-head"><div><h1 id="h-browse">Find a service</h1>
+          <p class="sub"><span id="catalogCount"></span> services, priced for <strong id="browseRegionName"></strong>.</p></div>
+          <div class="view-actions"><button class="btn" type="button" id="addCustomBtn">Add one that isn't listed</button></div></div>
         <div class="filters">
-          <input type="search" id="search" placeholder="Search a service, company or category…" aria-label="Search catalogue">
+          <input type="search" id="search" placeholder="Search a service, company or category" aria-label="Search the catalogue">
           <div class="chips" id="catChips"></div>
         </div>
         <div id="catalogList"></div>
       </div>
 
       <div data-pane="compare" hidden>
-        <div class="view-head" style="margin-bottom:12px">
-          <p class="sub">Pick any services. Every tier and its listed benefits sit side by side, priced for your market.</p>
-          <button class="btn btn-sm" id="clearCompare" type="button">Clear</button>
-        </div>
+        <div class="view-head"><div><h1 id="h-compare">Compare services</h1>
+          <p class="sub">Every tier side by side, priced for where you live.</p></div>
+          <div class="view-actions"><button class="btn" id="clearCompare" type="button">Clear</button></div></div>
         <div class="filters">
-          <input type="search" id="compareSearch" placeholder="Add a service to the comparison…" aria-label="Search services to compare">
+          <input type="search" id="compareSearch" placeholder="Add a service to compare" aria-label="Search services to compare">
           <div id="compareSuggest" class="suggest" hidden></div>
         </div>
         <div class="pill-row" id="comparePills"></div>
@@ -135,49 +94,66 @@
       </div>
     </section>
 
-    <!-- ───────────── CARDS ───────────── -->
-    <section class="view" id="view-cards" aria-labelledby="h-cards" hidden>
-      <div id="cardsRoot"></div>
-    </section>
-
-    <!-- ───────────── SPENDING ───────────── -->
-    <section class="view" id="view-spending" aria-labelledby="h-spending" hidden>
-      <div id="spendingRoot"></div>
-    </section>
-
-    <!-- ───────────── CALENDAR ───────────── -->
-    <section class="view" id="view-calendar" aria-labelledby="h-calendar" hidden>
+    <!-- ───────────── CALENDAR: four weeks of the bill as a grid ───────────── -->
+    <section class="view wrap" id="view-calendar" aria-labelledby="h-calendar" hidden>
       <div class="view-head">
-        <div><p class="eyebrow" id="calRange"></p><h1 id="h-calendar">Calendar</h1></div>
+        <div><h1 id="h-calendar">Four weeks ahead</h1><p class="sub" id="calRange"></p></div>
         <div class="view-actions">
           <button class="icon-btn" type="button" id="calPrev" aria-label="Previous four weeks">‹</button>
           <button class="btn" type="button" id="calToday">Today</button>
           <button class="icon-btn" type="button" id="calNext" aria-label="Next four weeks">›</button>
-          <button class="btn" type="button" id="icsBtn">Export to calendar (.ics)</button>
+          <button class="btn" type="button" id="icsBtn">Send to my calendar app</button>
         </div>
       </div>
       <div class="legend" id="calLegend"></div>
-      <section class="card cal" aria-label="Four-week calendar" id="calGrid"></section>
-      <section class="card card-flush cal-agenda" aria-label="Next four weeks, as a list" id="calAgenda"></section>
+      <section class="cal" aria-label="Four-week calendar" id="calGrid"></section>
+      <section class="cal-agenda" aria-label="Four weeks, as a list" id="calAgenda"></section>
       <section class="card day-detail" id="dayDetail" aria-live="polite"></section>
     </section>
 
-    <!-- ───────────── DATA ───────────── -->
-    <section class="view" id="view-data" aria-labelledby="h-data" hidden>
-      <div class="view-head"><div><h1 id="h-data">Your data</h1>
-        <p class="sub">Everything lives in this browser. Nothing leaves it unless you turn on one of the optional extras below — sync is encrypted first, and AI only gets what you approve.</p></div></div>
-      <div id="dataRoot"></div>
+    <!-- ───────────── CARDS ───────────── -->
+    <section class="view" id="view-cards" aria-labelledby="h-cards" hidden>
+      <div id="cardsRoot" class="wrap"></div>
     </section>
 
+    <!-- ───────────── SPENDING ───────────── -->
+    <section class="view wrap" id="view-spending" aria-labelledby="h-spending" hidden>
+      <div id="spendingRoot"></div>
+    </section>
+
+    <!-- ───────────── SETTINGS ───────────── -->
+    <section class="view wrap" id="view-data" aria-labelledby="h-data" hidden>
+      <div class="view-head"><div><h1 id="h-data">Settings</h1>
+        <p class="sub">Everything lives in this browser. Nothing leaves it unless you turn on one of the extras below. Sync is encrypted first, and AI only gets what you approve.</p></div></div>
+      <section class="card">
+        <div class="card-head"><h2>How it looks</h2></div>
+        <div class="settings-grid">
+          <label class="field"><span class="label">Where you live</span><select id="regionSelect"></select><span class="field-hint">Sets which country's prices are used.</span></label>
+          <label class="field"><span class="label">Show money in</span><select id="currencySelect"></select><span class="field-hint">Only changes how totals are shown.</span></label>
+          <label class="field"><span class="label">Text size</span><select id="textSizeSelect">
+            <option value="small">Small</option><option value="medium">Medium</option>
+            <option value="large">Large</option><option value="xlarge">Extra large</option></select></label>
+          <label class="field"><span class="label">Light or dark</span><select id="themeSelect">
+            <option value="auto">Same as this device</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+        </div>
+      </section>
+      <div id="dataRoot"></div>
+    </section>
   </main>
 </div>
 
-<nav class="bottom-nav" aria-label="Main (phone)">
-  <a href="#/overview" data-route="overview">Overview</a>
-  <a href="#/subs" data-route="subs">Subs</a>
-  <a href="#/cards" data-route="cards">Cards</a>
-  <a href="#/calendar" data-route="calendar">Calendar</a>
-  <button type="button" id="moreBtn" aria-controls="side" aria-expanded="false">More</button>
+<!-- one line, one place, on every screen: what just happened, and the way back -->
+<div class="strip" id="strip">
+  <div class="wrap strip-row"><p id="stripMsg">Everything is saved on this device.</p>
+    <button type="button" class="strip-btn" id="stripBtn" hidden>Undo</button></div>
+</div>
+<div class="sr-only" id="announce" role="status"></div>
+
+<nav class="bottom-nav" aria-label="Main">
+  <a href="#/overview" data-section="bill">Bill</a>
+  <a href="#/cards" data-section="cards">Cards</a>
+  <a href="#/spending" data-section="spending">Spending</a>
+  <a href="#/data" data-section="settings">Settings</a>
 </nav>
 
 <div class="modal-backdrop" id="modal" hidden>
@@ -189,8 +165,6 @@
     <div class="modal-body" id="modalBody"></div>
   </div>
 </div>
-
-<div class="toast" id="toast" role="status" hidden></div>
 
 <script src="js/data/regions.js"></script>
 <script src="js/data/catalog.js"></script>
@@ -205,11 +179,14 @@
 <script src="js/core/pricing.js"></script>
 <script src="js/core/store.js"></script>
 <script src="js/core/ledger.js"></script>
+<script src="js/core/claims.js"></script>
 <script src="js/core/pricewatch.js"></script>
 <script src="js/core/cardvalue.js"></script>
 <script src="js/core/csv.js"></script>
 <script src="js/core/budgets.js"></script>
 <script src="js/core/advisor.js"></script>
+<script src="js/core/bill.js"></script>
+<script src="js/core/questions.js"></script>
 <script src="js/core/insights.js"></script>
 <script src="js/core/ics.js"></script>
 <script src="js/core/sync.js"></script>

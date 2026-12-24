@@ -43,7 +43,7 @@ function tips(st) {
     if (save < 12) return;
     const lose = tier.benefits.filter(function (b) { return lower.t.benefits.indexOf(b) === -1; })[0];
     out.push({ id: 'down:' + s.id, kind: 'downgrade', saveUsd: save,
-      title: s.name + ': ' + s.tierName + ' → ' + lower.t.name,
+      title: 'Move ' + s.name + ' from ' + s.tierName + ' to ' + lower.t.name,
       body: 'One tier down' + (lose ? '. You would give up “' + lose + '”' : '') + '.' });
   });
 

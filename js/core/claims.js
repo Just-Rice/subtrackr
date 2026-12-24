@@ -58,21 +58,24 @@ function letter(c) {
     ' and confirm that the subscription is closed.';
 }
 
-/* incoming statement lines that pay an open claim back → the claims they settle */
-function settle(st, refunds) {
+/* incoming statement lines that pay an open claim back → those claims */
+function paidBack(st, refunds) {
   const done = [];
   (refunds || []).forEach(function (r) {
     const hit = list(st).filter(function (c) {
       return c.expense.cur === r.cur && Math.abs(c.expense.amount - r.amount) < 0.01 && r.date >= c.expense.date &&
-        ST.csv.matchSub({ subs: [c.sub] }, r.merchant);
+        !done.some(function (d) { return d.expense === c.expense; }) && ST.csv.matchSub({ subs: [c.sub] }, r.merchant);
     })[0];
-    if (!hit) return;
-    hit.expense.claim = 'refunded';
-    done.push(hit);
+    if (hit) done.push(hit);
   });
   return done;
 }
+function settle(st, refunds) {
+  const done = paidBack(st, refunds);
+  done.forEach(function (c) { c.expense.claim = 'refunded'; });
+  return done;
+}
 
-ST.claims = { offDate: offDate, list: list, letter: letter, gap: gap, settle: settle };
+ST.claims = { offDate: offDate, list: list, letter: letter, gap: gap, paidBack: paidBack, settle: settle };
 
 })(window.ST = window.ST || {});

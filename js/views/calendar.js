@@ -12,7 +12,7 @@ const $ = UI.$, esc = U.esc;
 const KINDS = [
   { id: 'charge', name: 'Charges' },
   { id: 'fee',    name: 'Card fees' },
-  { id: 'credit', name: 'Credits expiring' },
+  { id: 'credit', name: 'Credits running out' },
   { id: 'trial',  name: 'Trials to cancel' }
 ];
 
@@ -41,9 +41,9 @@ function render() {
     selected = from <= today && today <= to ? (firstAhead ? firstAhead.date : today) : (evs[0] ? evs[0].date : from);
   }
 
-  $('#calRange').textContent = D.fmtDate(from, { day: 'numeric', month: 'short' }) + ' – ' + D.fmtDate(to, { day: 'numeric', month: 'short', year: 'numeric' });
+  $('#calRange').textContent = D.fmtDate(from, { day: 'numeric', month: 'short' }) + ' to ' + D.fmtDate(to, { day: 'numeric', month: 'short', year: 'numeric' });
   $('#calLegend').innerHTML = KINDS.map(function (k) {
-    return '<span><i style="background:var(--ev-' + k.id + '-bg);border-color:var(--ev-' + k.id + ')"></i>' + esc(k.name) + '</span>';
+    return '<span><i class="ev-' + k.id + '"></i>' + esc(k.name) + '</span>';
   }).join('');
   $('#icsBtn').hidden = !ST.ics;
 
@@ -75,7 +75,7 @@ function render() {
         '</button>';
     }
     html += '<div class="cal-wk"><span class="num">' + UI.usd(weekUsd) + '</span>' +
-      '<span class="muted">' + (weekCount ? U.plural(weekCount, 'charge') + (weekFee ? ' incl. a card fee' : '') : 'nothing due') + '</span></div></div>';
+      '<span class="muted">' + (weekCount ? U.plural(weekCount, 'charge') + (weekFee ? ', with a card fee' : '') : 'nothing due') + '</span></div></div>';
   }
   $('#calGrid').innerHTML = html + '</div>';
   renderAgenda(from, evs);
@@ -89,15 +89,15 @@ function renderAgenda(from, evs) {
     const ws = D.addDays(from, w * 7), we = D.addDays(ws, 6);
     const list = evs.filter(function (e) { return e.date >= ws && e.date <= we; });
     const total = U.sum(list.filter(function (e) { return e.kind === 'charge' || e.kind === 'fee'; }), function (e) { return e.usd; });
-    html += '<div class="day-head">' + esc(D.fmtDate(ws, { day: 'numeric', month: 'short' })) + ' – ' + esc(D.fmtDate(we, { day: 'numeric', month: 'short' })) +
-      '<span style="float:right">' + UI.usd(total) + '</span></div>' +
+    html += '<div class="day-head">' + esc(D.fmtDate(ws, { day: 'numeric', month: 'short' })) + ' to ' + esc(D.fmtDate(we, { day: 'numeric', month: 'short' })) +
+      '<span>' + UI.usd(total) + '</span></div>' +
       (list.length ? '<ul class="rows">' + list.map(function (e, i) {
         return '<li><button class="row" type="button" data-agenda="' + w + ':' + i + '">' +
           '<span class="row-when">' + esc(D.fmtDate(e.date, { weekday: 'short', day: 'numeric' })) + '</span>' +
           '<span class="ev-dot ev-' + e.kind + '" aria-hidden="true"></span>' +
           '<span class="row-main"><span class="row-title">' + esc(e.title) + '</span><span class="row-sub">' + esc(e.detail || '') + '</span></span>' +
           '<span class="row-amt">' + evAmount(e) + '</span></button></li>';
-      }).join('') + '</ul>' : '<p class="muted" style="margin:0;padding:12px 20px">Nothing due.</p>');
+      }).join('') + '</ul>' : '<p class="muted">Nothing is due.</p>');
     agendaRefs[w] = list;
   }
   $('#calAgenda').innerHTML = html;
@@ -109,16 +109,16 @@ function renderDay(list) {
   const head = '<div class="card-head"><h2>' + esc(D.fmtDate(selected, { weekday: 'long', day: 'numeric', month: 'long' })) + '</h2>' +
     '<span class="muted">' + D.relDay(D.daysUntil(selected)) + '</span></div>';
   if (!list.length) {
-    host.innerHTML = head + '<p class="muted" style="margin:0">Nothing on this day.</p>';
+    host.innerHTML = head + '<p class="muted">Nothing goes out on this day.</p>';
     return;
   }
   host.innerHTML = head + '<ul class="rows">' + list.map(function (e, i) {
     const kind = KINDS.filter(function (k) { return k.id === e.kind; })[0];
-    return '<li class="row" style="padding-left:0;padding-right:0">' + UI.eventLogo(st(), e.ref, e.color, 26) +
+    return '<li class="row">' + UI.eventLogo(st(), e.ref, e.color, 26) +
       '<span class="row-main"><span class="row-title">' + esc(e.title) + '</span>' +
-      '<span class="row-sub">' + esc(kind ? kind.name.replace(/s$/, '') : '') + ' · ' + esc(e.detail || '') + '</span></span>' +
+      '<span class="row-sub">' + esc(e.detail || (kind ? kind.name.replace(/s$/, '') : '')) + '</span></span>' +
       '<span class="row-amt">' + evAmount(e) + '</span>' +
-      '<button class="btn btn-sm" type="button" data-ev="' + i + '">Open</button></li>';
+      '<button class="btn btn-sm" type="button" data-ev="' + i + '" aria-label="Open ' + esc(e.title) + '">Open</button></li>';
   }).join('') + '</ul>';
   host.querySelectorAll('[data-ev]').forEach(function (b) {
     b.addEventListener('click', function () { ST.app.act(list[Number(b.dataset.ev)].ref); });

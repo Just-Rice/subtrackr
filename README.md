@@ -1,7 +1,7 @@
 # Subtrackr
 
-Subscriptions priced for where you live, what your credit cards actually pay you
-back, and where the rest of the money goes.
+Your month as one bill: what has gone out, what is still to go, and one
+keep-or-cancel question at a time.
 
 Pick subscriptions from a catalogue of **130 services and 466 tiers**, priced in the
 local currency of your market — Spotify Individual is ₹119 in India and $12.99 in the
@@ -21,30 +21,40 @@ sync, a passkey lock for the device, and Gemini analysis of your month.
 
 ## What it does
 
-**Overview** — a glance, not a report: what goes out this month, the next charge,
-what your cards have paid back this year, the next few charges and the one thing
-that most needs your attention — a trial to cancel, a card credit about to lapse, a
-budget overspent, a price rise. Every block opens the tab with the detail. The layout
-fills the window and the type grows with it; **Text size** in the sidebar scales
-everything further.
+**Bill** — the month as one figure, with what has been paid and what is left. Under it,
+a pink slip asks **one question at a time**: a trial about to end, a card credit about
+to run out, a price that moved, something you barely use. Answer and the line is struck
+off, the total rolls down and the next question comes up. The coming months sit beside
+it as bars, so a yearly charge never arrives as a surprise. On the first day the bill is
+blank and four common services are one tap each.
+
+**Charged after cancelling** — a subscription you cancelled stays watched. If a bank
+statement shows it charging you anyway, that goes to the top of the bill with a refund
+message ready to send, and it stays there until you have the money back.
+
+**The strip at the bottom** — every change says what it did, on every screen, with
+**Undo** next to it. If the browser stops saving, the strip turns red, names the changes
+that are waiting and offers a copy as a file. It does not go away until they are safe.
 
 Every catalogue service and card issuer shows its **real logo**. The 136 logos ship
 with the app (`logos/`), so showing one never contacts anyone.
 
-**Subscriptions** — add from the catalogue in two clicks or create your own. Each
+**Subscriptions** (inside Bill) — add from the catalogue in two clicks or create your own. Each
 keeps its own amount, currency and billing cycle (weekly through yearly, plus 28-day
 packs), so you record what you *actually* pay. Mark the card it is paid with, when a
-free trial ends (you are reminded the day before), and how many people share it —
+free trial ends (the slip asks you before it does), and how many people share it —
 totals count only your share. Browse the catalogue by category, or compare any
-services tier by tier with a cheapest-way-in table.
+services tier by tier with a cheapest-way-in table. **Pause** takes one off your bill
+for now and says plainly that it is not cancelled with the service.
 
 - **Price changes** — a subscription remembers the list price it was added at. When
   the catalogue moves, it says so and offers to update your amount or keep it.
 - **Ways to save** — one tier down on the same service, two services doing the same
   job, a card credit that would pay for something you pay for another way, a card you
-  hold that earns more on it, and a high cost per use (from a `+1 use` counter).
+  hold that earns more on it, and a high cost per use (from the **I used it** counter).
 
-**Cards** — for each card, what you are **getting now** (credits used, rewards earned
+**Cards** — opens with what your cards owe you: every credit that runs out within a
+month, soonest first, one tap to mark it used. Then, for each card, what you are **getting now** (credits used, rewards earned
 so far and the perks you value, minus the fee) against what you **could get** if
 every credit were used, with how much more it takes to cover the fee. This period's
 credits are a checklist — monthly Uber Cash, quarterly Resy, semi-annual hotel credit,
@@ -56,24 +66,26 @@ estimate.
 
 **Spending** — a month at a time: everything that is not a subscription, where it
 went by category, and how it compares with the month before. Import a CSV statement
-from your bank or card: payments and refunds are skipped, anything already imported
+from your bank or card: payments are skipped, a refund
+you were waiting for is ticked off, anything already imported
 is recognised, statement lines for a tracked subscription are linked to it instead of
 counted twice, and your column choices are remembered for next time. Charges that
 recur at a steady amount and interval from a merchant you are not tracking are
-flagged as **looks like a subscription**. Set monthly budgets per category;
+flagged, and one tap puts them on the bill. Set monthly budgets per category;
 subscriptions count against theirs.
 
-**Calendar** — four weeks at a time: charges, card fees, credits about to lapse and
+**Calendar** (inside Bill) — four weeks at a time: charges, card fees, credits about to lapse and
 trials to cancel, with a total for each week. Export it all as an `.ics` file —
 recurring events with a reminder the day before — into any calendar app.
 
-**Your data** — export to JSON and import it back (merge or replace). Optional
+**Settings** — country, currency, text size, and light or dark. Save a copy of your data
+as a file and load it back (added to what is there, or instead of it). Optional
 reminders, install as an app that works offline, encrypted backup and Gist sync, and
 the optional extras below.
 
 ## Optional extras
 
-All off until you turn them on in **Your data**.
+All off until you turn them on in **Settings**.
 
 **Account and encrypted sync.** Sign in with Google to keep a copy of your data in
 your account for your other devices. The copy is sealed in your browser with a key
@@ -123,7 +135,7 @@ Nothing leaves your browser except:
 
 - a request for exchange rates to [open.er-api.com](https://open.er-api.com) (free,
   no key, nothing about you in it) — a built-in table is used if it fails;
-- anything you explicitly sync. **Download encrypted backup**, **Sync through a
+- anything you explicitly sync. **Save an encrypted copy**, **Sync through a
   private GitHub Gist** and **encrypted sync** through your account all encrypt the
   whole state in the browser first with a passphrase that is never stored, so GitHub,
   Firebase or wherever you keep the file only ever see ciphertext. Gist sync needs a
@@ -132,8 +144,8 @@ Nothing leaves your browser except:
   CDN — only for someone who signs in;
 - if you turn AI analysis on, what each request shows you before it is sent.
 
-No web fonts, analytics or tracking scripts are loaded, and logos are bundled rather
-than fetched.
+No web fonts, analytics or tracking scripts are loaded. The typeface (Schibsted Grotesk,
+SIL Open Font License) and the logos ship with the app rather than being fetched.
 
 ## Running it locally
 
@@ -150,7 +162,7 @@ exchange-rate fetch and offline caching, nothing else.
 ## Tests
 
 The app's logic — money, dates, pricing, storage and migration, card value, CSV
-parsing, budgets, the advisor, the calendar export, encryption and the lock, sync's
+parsing, the bill, the questions it asks, charges after cancelling, undo, budgets, the advisor, the calendar export, encryption and the lock, sync's
 merge, what AI is shown, the Gemini model fallback, the price-check guardrails and
 catalogue patcher — is plain functions with Node tests and no dependencies:
 
@@ -268,8 +280,8 @@ so this year's price rises show up straight away.
 
 | | |
 |---|---|
-| **Market** | Which country's price list to quote. Changes the *price*. |
-| **Show prices in** | Which currency to render the numbers in. Changes the *display* only. |
+| **Where you live** | Which country's price list to quote. Changes the *price*. |
+| **Show money in** | Which currency to render the numbers in. Changes the *display* only. |
 
 `js/data/catalog.js` stores each tier's price in the local currency of the markets it's
 carried for — `{ US: 12.99, GB: 11.99, IN: 119, JP: 980 }`. For any other market,
@@ -390,9 +402,11 @@ cash back, `x` is the percentage and `cpp` is `1`.
 ## Files
 
 ```
-index.html                     page shell: sidebar, tabs, modal
+DESIGN.md                      the design rules every screen follows
+index.html                     page shell: header, tabs, status strip, modal
 manifest.webmanifest, sw.js    install and offline support
 css/styles.css                 design tokens (light and dark) and components
+fonts/                         Schibsted Grotesk and its licence
 icons/                         app icons
 js/data/regions.js             50 markets, 45 currencies, fallback FX table, price-level factors
 js/data/catalog.js             130 services, 466 tiers
@@ -405,13 +419,15 @@ js/core/                       pure logic, tested in Node:
   util, money, dates, pricing      formatting, cycles, dates without UTC drift, tier prices
   store                            saved state, v1 → v2 migration, cleaning, import, merge
   ledger, insights                 what is charged when; the most urgent alerts
+  bill, questions                  a month as one bill; the slip's questions and their answers
+  claims                           charges after cancelling, the refund message, refunds
   pricewatch                       list-price changes under tracked subscriptions
   cardvalue                        credits, rewards, card-years, bonuses, best card
   csv, budgets, advisor            statement import, budgets and recurring charges, ways to save
   ics, sync                        calendar export, encrypted backup and Gist sync
   vault, lock                      keys and envelopes; the passkey lock
   gemini, aidata                   model fallback and REST calls; what Gemini is shown and asked
-  ui                               DOM helpers, modal, toasts, logos
+  ui                               DOM helpers, status strip, modal, logos
 js/cloud/                      firebase (loads the SDK on demand), account (sign-in, encrypted sync), ai
 js/views/                      overview, subs, cards, spending, calendar, data
 js/app.js                      state, routing, settings, reminders, boot

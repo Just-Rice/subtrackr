@@ -278,7 +278,7 @@ function syncNow() {
   }).then(function (what) {
     if (what === 'stop') return null;
     if (what === 'push') return push(ST.app.state);
-    if (what === 'pull') return remoteDoc().then(applyRemote).then(function () { ST.ui.toast('Updated from your other device.'); });
+    if (what === 'pull') return remoteDoc().then(applyRemote).then(function () { ST.ui.toast('Brought up to date from your other device.'); });
     if (what === 'conflict') { set('conflict'); return remoteDoc().then(askConflict); }
     return null;
   }).then(function () {
@@ -286,7 +286,7 @@ function syncNow() {
   }).catch(function (err) {
     set('error', /permission|PERMISSION_DENIED/i.test(String(err && (err.code || err.message)))
       ? 'Your account refused the sync (check firestore.rules is deployed).'
-      : 'Sync failed — it will try again. ' + ((err && err.message) || ''));
+      : 'It did not sync. We will try again. ' + ((err && err.message) || ''));
   }).finally(function () {
     running = null;
     if (run.again) syncNow();
@@ -309,13 +309,12 @@ function changed() {
 function askConflict(remote) {
   const UI = ST.ui;
   const when = new Date(remote.updatedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-  UI.openModal('This device and your account both changed',
-    '<p class="sub">Since this device last synced, the copy in your account was updated (' + ST.util.esc(when) + ') and this device has changes of its own.</p>' +
-    '<p class="sub"><strong>Merge</strong> keeps the changes from both; where the same item was changed in both places, your account’s version wins. ' +
-    '<strong>Keep this device’s</strong> replaces your account’s copy; <strong>Use my account’s</strong> replaces what is here.</p>' +
-    '<div class="modal-foot"><button class="btn" type="button" data-conflict="device">Keep this device’s</button>' +
-    '<button class="btn" type="button" data-conflict="cloud">Use my account’s</button>' +
-    '<button class="btn btn-primary" type="button" data-conflict="merge">Merge</button></div>',
+  UI.openModal('Both of your devices changed something.',
+    '<p class="lead">Another device saved on ' + ST.util.esc(when) + ', and this one has changes of its own.</p>' +
+    '<p>Keep both and nothing is lost. If the same thing was changed twice, the other device’s version wins.</p>' +
+    '<div class="modal-foot"><button class="btn" type="button" data-conflict="device">Only this device’s</button>' +
+    '<button class="btn" type="button" data-conflict="cloud">Only the other one’s</button>' +
+    '<button class="btn btn-primary" type="button" data-conflict="merge">Keep both</button></div>',
     { onClose: function () {
         UI.$('#modalBody').removeEventListener('click', onPick);
         if (phase === 'conflict') set('synced', 'Not synced yet: this device and your account each have changes. Sync now to choose.');
@@ -378,7 +377,7 @@ function deleteCloudCopy() {
   });
 }
 
-/* ── Your data card ── */
+/* ── the Settings section ── */
 
 function status() {
   const m = readMeta();
@@ -396,13 +395,13 @@ function cardHtml() {
   const esc = ST.util.esc;
   const m = readMeta();
   const signedIn = !!user;
-  return '<section class="card" id="accountCard"><div class="card-head"><h2>Account <span class="tag">Optional</span></h2></div>' +
+  return '<section class="card" id="accountCard"><div class="card-head"><h2>Your other devices</h2></div>' +
     (!signedIn
-      ? '<p class="muted" style="margin:0">Sign in with Google to keep an encrypted copy of your data in your account for your other devices, ' +
-          'and to use Gemini analysis without a key of your own. Not needed for anything else.</p>' +
-        '<div class="row-btns"><button class="btn btn-primary" type="button" id="signInBtn"' + (phase === 'loading' ? ' disabled' : '') + '>' +
+      ? '<p class="muted">Sign in with Google and an encrypted copy follows you between devices. ' +
+          'It also lets you use Gemini without a key of your own. Nothing else needs it.</p>' +
+        '<div class="row-btns"><button class="btn" type="button" id="signInBtn"' + (phase === 'loading' ? ' disabled' : '') + '>' +
           (phase === 'loading' ? 'Connecting…' : 'Sign in with Google') + '</button></div>'
-      : '<div class="who"><span class="logo" aria-hidden="true" style="background:var(--accent)">' + esc(ST.util.initials(m.name || m.email || '?')) + '</span>' +
+      : '<div class="who"><span class="logo" aria-hidden="true" style="background:#161412">' + esc(ST.util.initials(m.name || m.email || '?')) + '</span>' +
           '<div><div class="who-name">' + esc(m.name || 'Signed in') + '</div><div class="muted">' + esc(m.email || '') + '</div></div></div>' +
         '<p class="muted" style="margin:12px 0 0">' + esc(status()) + '</p>' +
         '<div class="row-btns">' +
@@ -411,7 +410,7 @@ function cardHtml() {
           '<button class="btn" type="button" id="signOutBtn">Sign out</button>' +
         '</div>' +
         (key ? '<details class="cardbox-more" style="margin-top:12px"><summary>More</summary>' +
-          '<p class="muted">The passphrase is never stored or sent. Forget it and the copy in your account cannot be opened — this device’s data is unaffected.</p>' +
+          '<p class="muted">We never keep or send the passphrase. Forget it and nobody can open the copy in your account. What is on this device is not affected.</p>' +
           '<div class="row-btns"><button class="btn" type="button" id="syncOffBtn">Turn sync off</button>' +
           '<button class="btn btn-danger" type="button" id="cloudDeleteBtn">Delete the copy in my account</button></div></details>' : '')) +
     '</section>';
@@ -430,8 +429,7 @@ function wire() {
     if (id === 'signInBtn') {
       signIn().then(function () { if (user) UI.toast('Signed in as ' + (user.displayName || user.email) + '.'); }).catch(fail);
     } else if (id === 'signOutBtn') {
-      if (!confirm('Sign out? This device keeps its data; sync stops until you sign in again.')) return;
-      signOut().then(function () { UI.toast('Signed out.'); }).catch(fail);
+      signOut().then(function () { UI.toast('Signed out. Everything is still on this device.'); }).catch(fail);
     } else if (id === 'syncKeyBtn') {
       setUpKey().then(function () { if (key) UI.toast('Encrypted sync is on.'); }).catch(fail);
     } else if (id === 'syncNowBtn') {
@@ -439,8 +437,9 @@ function wire() {
     } else if (id === 'syncOffBtn') {
       turnSyncOff().then(function () { UI.toast('Sync is off on this device.'); }).catch(fail);
     } else if (id === 'cloudDeleteBtn') {
-      if (!confirm('Delete the encrypted copy in your account? Every device keeps its own data.')) return;
-      deleteCloudCopy().then(function () { UI.toast('The copy in your account was deleted.'); }).catch(fail);
+      UI.ask('Delete the copy in your account?', 'Every device keeps what it has, but they stop following each other. This can’t be undone.', 'Delete it').then(function (ok) {
+        if (ok) return deleteCloudCopy().then(function () { UI.toast('The copy in your account is deleted.'); });
+      }).catch(fail);
     }
   });
 }

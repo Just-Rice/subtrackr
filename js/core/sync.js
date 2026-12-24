@@ -133,23 +133,22 @@ function pull(passphrase, gistId, token) {
     .then(function (payload) { return ST.store.parseImport(JSON.stringify(payload)); });
 }
 
-/* ── Data tab card ── */
+/* ── the Settings section ── */
 
 function cardHtml() {
   const l = local();
   const esc = ST.util.esc;
-  return '<section class="card" id="syncCard"><div class="card-head"><h2>Back up and sync <span class="tag">Optional</span></h2></div>' +
-    '<p class="muted" style="margin:0 0 12px">Encrypted with a passphrase before anything leaves this browser. ' +
-      'The passphrase is never stored — lose it and the backup cannot be opened.</p>' +
-    '<div class="row-btns" style="margin-top:0"><button class="btn" type="button" id="encExport">Download encrypted backup</button>' +
-      '<span class="muted" style="align-self:center">Import it with Import JSON above.</span></div>' +
+  return '<section class="card" id="syncCard"><div class="card-head"><h2>Encrypted copy</h2></div>' +
+    '<p class="muted">Locked with a passphrase before it leaves this browser. ' +
+      'We never keep the passphrase, so if you lose it nobody can open the copy.</p>' +
+    '<div class="row-btns"><button class="btn" type="button" id="encExport">Save an encrypted copy</button></div>' +
     '<details class="cardbox-more" style="margin-top:12px"' + (l.gistId ? ' open' : '') + '><summary>Sync through a private GitHub Gist</summary>' +
-      '<p class="muted">Needs a GitHub token with only the <strong>gist</strong> scope. Push from one device, pull on another.</p>' +
-      '<div class="field-row"><div class="field"><label for="gistId">Gist ID</label><input id="gistId" type="text" value="' + esc(l.gistId || '') + '" placeholder="Created on first push"></div>' +
+      '<p class="muted">For people who use GitHub. It needs a token with only the <strong>gist</strong> scope. Send from one device, fetch on another.</p>' +
+      '<div class="field-row"><div class="field"><label for="gistId">Gist ID</label><input id="gistId" type="text" value="' + esc(l.gistId || '') + '" placeholder="Made the first time"></div>' +
       '<div class="field"><label for="gistToken">Token</label><input id="gistToken" type="password" autocomplete="off" value="' + esc(l.token || '') + '"' +
         (l.tokenEnc ? ' placeholder="Saved on this device, encrypted"' : '') + '></div></div>' +
       '<label class="check"><input type="checkbox" id="gistRemember"' + (l.token || l.tokenEnc ? ' checked' : '') + '> Remember the token on this device</label>' +
-      '<div class="row-btns"><button class="btn" type="button" id="gistPush">Push</button><button class="btn" type="button" id="gistPull">Pull</button></div>' +
+      '<div class="row-btns"><button class="btn" type="button" id="gistPush">Send</button><button class="btn" type="button" id="gistPull">Fetch</button></div>' +
     '</details></section>';
 }
 
@@ -165,8 +164,8 @@ function askPassphrase(title, confirmTwice) {
     UI.$('#ppForm').addEventListener('submit', function (e) {
       e.preventDefault();
       const p = UI.$('#pp1').value;
-      if (p.length < 8) { UI.toast('At least 8 characters.'); return; }
-      if (confirmTwice && p !== UI.$('#pp2').value) { UI.toast('The two passphrases differ.'); return; }
+      if (p.length < 8) { UI.toast('Make it at least 8 characters.'); return; }
+      if (confirmTwice && p !== UI.$('#pp2').value) { UI.toast('Those two don’t match.'); return; }
       resolve(p);
       UI.closeModal(true);
     });
@@ -180,10 +179,11 @@ function wire() {
   UI.$('#dataRoot').addEventListener('click', function (e) {
     const id = e.target.closest('button') && e.target.closest('button').id;
     if (id === 'encExport') {
-      askPassphrase('Encrypt the backup', true).then(function (p) {
+      askPassphrase('Pick a passphrase', true).then(function (p) {
         return encrypt(ST.store.exportPayload(ST.app.state), p);
       }).then(function (text) {
         UI.download('subtrackr-' + ST.dates.todayStr() + '.enc.json', text, 'application/json');
+        UI.toast('Encrypted copy saved to your downloads.');
       }).catch(fail);
     } else if (id === 'gistPush' || id === 'gistPull') {
       const gistId = UI.$('#gistId').value.trim();
@@ -191,14 +191,14 @@ function wire() {
       const keep = UI.$('#gistRemember').checked;
       (typed ? Promise.resolve(typed) : storedToken()).then(function (token) {
         if (!token) { UI.toast('Add a GitHub token first.'); return; }
-        if (id === 'gistPull' && !gistId) { UI.toast('Add the gist ID to pull from.'); return; }
-        return askPassphrase(id === 'gistPush' ? 'Encrypt and push' : 'Pull and decrypt', id === 'gistPush' && !gistId).then(function (p) {
-          UI.toast(id === 'gistPush' ? 'Pushing…' : 'Pulling…');
+        if (id === 'gistPull' && !gistId) { UI.toast('Add the gist ID to fetch from.'); return; }
+        return askPassphrase(id === 'gistPush' ? 'Pick a passphrase' : 'What is its passphrase?', id === 'gistPush' && !gistId).then(function (p) {
+          UI.toast(id === 'gistPush' ? 'Sending…' : 'Fetching…');
           return id === 'gistPush'
             ? push(ST.app.state, p, gistId, token).then(function (newId) {
                 return remember(newId, keep ? token : '').then(function () {
                   UI.$('#gistId').value = newId;
-                  UI.toast('Pushed — encrypted.');
+                  UI.toast('Sent, encrypted.');
                 });
               })
             : pull(p, gistId, token).then(function (incoming) {
