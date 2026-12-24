@@ -34,9 +34,9 @@ function alerts(st) {
       return {
         id: 'price:' + x.sub.id + ':' + x.ch.now.amount, priority: 4, tone: up ? 'warn' : 'info', date: '',
         title: x.sub.name + ' ' + x.sub.tierName + ' is now ' + M.fmtMoney(x.ch.now.amount, x.ch.now.cur),
-        body: 'Was ' + M.fmtMoney(x.ch.was.amount, x.ch.was.cur) + ' when you added it — ' +
-              (up ? 'about ' : 'saves about ') + M.fmtUsdAs(Math.abs(x.ch.yearUsd), st.settings.currency, { dec: 0 }) + ' a year' +
-              (up ? ' more' : '') + '. Update your amount?',
+        body: 'Was ' + M.fmtMoney(x.ch.was.amount, x.ch.was.cur) + ' when you added it. That is ' +
+              'about ' + M.fmtUsdAs(Math.abs(x.ch.yearUsd), st.settings.currency, { dec: 0 }) + ' a year' +
+              (up ? ' more' : ' less') + '. Update your amount?',
         action: { type: 'price', id: x.sub.id }
       };
     });

@@ -60,10 +60,15 @@ const CYCLE_BY_ID = Object.fromEntries(CYCLES.map(function (c) { return [c.id, c
 
 function cycle(id) { return CYCLE_BY_ID[id] || CYCLE_BY_ID.monthly; }
 
+/* 'a month', 'every 28 days': how a price is said out loud */
+const EVERY = { weekly: 'a week', fourweekly: 'every 28 days', monthly: 'a month',
+                quarterly: 'every 3 months', semiannual: 'every 6 months', yearly: 'a year' };
+function every(id) { return EVERY[id] || EVERY.monthly; }
+
 /* a USD total, shown in the currency the person chose */
 function fmtUsdAs(usd, cur, opts) { return fmtMoney(fromUsd(usd, cur), cur, opts); }
 
 ST.money = { setRates: setRates, rate: rate, toUsd: toUsd, fromUsd: fromUsd,
-             roundNice: roundNice, fmtMoney: fmtMoney, fmtUsdAs: fmtUsdAs, CYCLES: CYCLES, CYCLE_BY_ID: CYCLE_BY_ID, cycle: cycle };
+             roundNice: roundNice, fmtMoney: fmtMoney, fmtUsdAs: fmtUsdAs, CYCLES: CYCLES, CYCLE_BY_ID: CYCLE_BY_ID, cycle: cycle, every: every };
 
 })(window.ST = window.ST || {});

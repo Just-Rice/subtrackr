@@ -206,7 +206,9 @@ function matchSub(st, merchant) {
   const words = norm(merchant);
   const m = words.replace(/\s/g, '');
   if (!m) return null;
-  return st.subs.filter(function (s) {
+  /* one still on the bill wins over an old, cancelled one with the same name */
+  const subs = st.subs.slice().sort(function (a, b) { return (b.active === false ? 0 : 1) - (a.active === false ? 0 : 1); });
+  return subs.filter(function (s) {
     const n = norm(s.name).replace(/\s/g, '').replace(/\+/g, '');
     if (n.length < 3) return false;
     if (n.length >= 6) return m.indexOf(n) !== -1;
@@ -220,7 +222,8 @@ function dedupeKey(e) {
   return e.date + '|' + Math.round(e.amount * 100) + '|' + norm(e.merchant).replace(/\s/g, '').slice(0, 18);
 }
 
-/* opts: { cur, cardId, st } → { expenses, skipped, duplicates }
+/* opts: { cur, cardId, st } → { expenses, skipped, duplicates, credits, refunds }
+   refunds are the incoming lines that name a tracked subscription.
    A line is a duplicate when an expense already saved matches it, one for one:
    importing the same statement twice adds nothing, while two identical
    purchases on one day (two bus fares) both count. */
@@ -230,6 +233,7 @@ function toExpenses(rows, map, opts) {
   const seen = {};
   if (o.st) o.st.expenses.forEach(function (e) { const k = dedupeKey(e); seen[k] = (seen[k] || 0) + 1; });
   const out = [];
+  const refunds = [];
   let skipped = 0, duplicates = 0, credits = 0;
   body.forEach(function (r) {
     const date = parseDate(r[map.date], map.order);
@@ -243,9 +247,13 @@ function toExpenses(rows, map, opts) {
     }
     if (!date || amount == null || amount === 0) { skipped++; return; }
     /* money coming in (payments, refunds, salary) is not spending */
-    if (amount < 0) { credits++; return; }
     const merchant = (r[map.merchant] || '').replace(/\s+/g, ' ').trim();
     const sub = o.st ? matchSub(o.st, merchant) : null;
+    if (amount < 0) {
+      credits++;
+      if (sub) refunds.push({ date: date, amount: -amount, cur: o.cur, merchant: merchant });
+      return;
+    }
     const e = ST.store.cleanExpense({
       date: date, amount: amount, cur: o.cur, merchant: merchant,
       cat: sub ? ST.ledger.subSpendCat(sub) : guessCategory(merchant),
@@ -255,7 +263,7 @@ function toExpenses(rows, map, opts) {
     if (seen[k]) { seen[k]--; duplicates++; return; }
     out.push(e);
   });
-  return { expenses: out, skipped: skipped, duplicates: duplicates, credits: credits };
+  return { expenses: out, skipped: skipped, duplicates: duplicates, credits: credits, refunds: refunds };
 }
 
 ST.csv = { parse: parse, parseAmount: parseAmount, parseDate: parseDate, detectOrder: detectOrder,

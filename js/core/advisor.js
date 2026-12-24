@@ -44,7 +44,7 @@ function tips(st) {
     const lose = tier.benefits.filter(function (b) { return lower.t.benefits.indexOf(b) === -1; })[0];
     out.push({ id: 'down:' + s.id, kind: 'downgrade', saveUsd: save,
       title: s.name + ': ' + s.tierName + ' → ' + lower.t.name,
-      body: 'One tier down' + (lose ? ' — you would give up “' + lose + '”' : '') + '.' });
+      body: 'One tier down' + (lose ? '. You would give up “' + lose + '”' : '') + '.' });
   });
 
   /* two subscriptions in the same catalogue group */
@@ -65,7 +65,7 @@ function tips(st) {
       if (cov && s.paidWith !== cov.card.id) {
         out.push({ id: 'cover:' + s.id, kind: 'covered', saveUsd: cov.yearUsd,
           title: 'Pay ' + s.name + ' with ' + cov.card.name,
-          body: 'Its ' + cov.credit.name.toLowerCase() + ' credit pays for it' + (s.paidWith ? ' — it is on another card now.' : '.') });
+          body: 'Its ' + cov.credit.name.toLowerCase() + ' credit pays for it' + (s.paidWith ? '. It is on another card now.' : '.') });
         return;
       }
       const best = ST.cardvalue.bestCardFor(st, L.subSpendCat(s));

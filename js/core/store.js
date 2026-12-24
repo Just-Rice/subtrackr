@@ -21,6 +21,8 @@ const VERSION = 2;
 
 /* how often a card credit refills */
 const CADENCES = ['monthly', 'quarterly', 'semiannual', 'yearly', 'cardyear', 'once'];
+/* a charge that should not have happened: message sent, money back, or let go */
+const CLAIMS = ['sent', 'refunded', 'settled'];
 const TEXT_SIZES = ['small', 'medium', 'large', 'xlarge'];
 
 function freshState() {
@@ -61,7 +63,7 @@ function cleanUses(v) {
 
 function cleanSub(s) {
   const q = U.isObj(s.quoted) && isFinite(Number(s.quoted.amount)) && CURRENCIES[s.quoted.cur] ? s.quoted : null;
-  return {
+  const out = {
     id: s.id ? String(s.id) : U.uid(),
     serviceId: U.str(s.serviceId),
     tierName: U.str(s.tierName),
@@ -84,6 +86,15 @@ function cleanSub(s) {
     /* the catalogue price when this was added, so a later catalogue change shows up */
     quoted: q ? { amount: Number(q.amount), cur: q.cur, at: date(q.at), region: U.str(q.region) } : null
   };
+  /* Only written when set: sync compares records as text, so a blank field added
+     to every record would make each one look edited after an upgrade.
+       since        the first payment, when nothing was charged before it
+       cancelledAt  the day it was cancelled with the service; new charges are flagged
+       pausedAt     the day it was taken off the bill without cancelling */
+  if (date(s.since)) out.since = date(s.since);
+  if (!out.active && date(s.cancelledAt)) out.cancelledAt = date(s.cancelledAt);
+  else if (!out.active && date(s.pausedAt)) out.pausedAt = date(s.pausedAt);
+  return out;
 }
 
 const PERIOD_KEY = /^(\d{4}(-\d{2}|-Q[1-4]|-H[12])?|cy-\d{4}-\d{2}-\d{2}|once)$/;
@@ -145,8 +156,9 @@ function cleanCard(c) {
 
 function cleanExpense(e) {
   const amount = Number(e.amount);
+  const claim = CLAIMS.indexOf(e.claim) === -1 ? '' : e.claim;
   const tags = Array.isArray(e.tags) ? e.tags.map(function (t) { return String(t).trim(); }).filter(Boolean) : [];
-  return {
+  const out = {
     id: e.id ? String(e.id) : U.uid(),
     date: date(e.date) || D.todayStr(),
     /* negative is a refund */
@@ -160,6 +172,8 @@ function cleanExpense(e) {
     tags: Array.from(new Set(tags)),
     source: e.source === 'csv' ? 'csv' : 'manual'
   };
+  if (claim) out.claim = claim;      /* only when set, for the same reason as in cleanSub */
+  return out;
 }
 
 function cleanBudget(b) {
@@ -282,13 +296,24 @@ function saveNow(state, storage) {
   try { (storage || window.localStorage).setItem(KEY, JSON.stringify(state)); return true; }
   catch (e) { return false; }
 }
-function save(state, onError) {
+function save(state, onError, onOk) {
   clearTimeout(saveTimer);
+  function done(ok) { if (ok) { if (onOk) onOk(); } else if (onError) onError(); }
   saveTimer = setTimeout(function () {
-    if (lockKey) { saveNowAsync(state).then(function (ok) { if (!ok && onError) onError(); }); return; }
-    if (!saveNow(state) && onError) onError();
+    if (lockKey) { saveNowAsync(state).then(done); return; }
+    done(saveNow(state));
   }, 120);
 }
+
+/* ── undo ── what a change can touch. Settings are left out: they are switched
+   back where they were switched, and undoing a removal must not flip the theme. */
+const UNDOABLE = ['subs', 'cards', 'expenses', 'budgets', 'compare', 'csvMappings', 'dismissed'];
+function snapshot(state) {
+  const o = {};
+  UNDOABLE.forEach(function (k) { o[k] = state[k]; });
+  return JSON.stringify(o);
+}
+function restore(state, snap) { return Object.assign(state, JSON.parse(snap)); }
 /* a save still queued would write old data straight back after a wipe */
 function cancelSave() { clearTimeout(saveTimer); }
 
@@ -358,7 +383,7 @@ function merge(target, incoming) {
 
 ST.store = { KEY: KEY, KEY_V1: KEY_V1, VERSION: VERSION, CADENCES: CADENCES, TEXT_SIZES: TEXT_SIZES,
              freshState: freshState, sanitise: sanitise, migrate: migrate, load: load,
-             save: save, saveNow: saveNow, saveNowAsync: saveNowAsync, setLockKey: setLockKey, cancelSave: cancelSave, wipe: wipe, eraseDevice: eraseDevice, bytesUsed: bytesUsed,
+             snapshot: snapshot, restore: restore, save: save, saveNow: saveNow, saveNowAsync: saveNowAsync, setLockKey: setLockKey, cancelSave: cancelSave, wipe: wipe, eraseDevice: eraseDevice, bytesUsed: bytesUsed,
              exportPayload: exportPayload, parseImport: parseImport, merge: merge,
              cleanSub: cleanSub, cleanCard: cleanCard, cleanExpense: cleanExpense };
 
