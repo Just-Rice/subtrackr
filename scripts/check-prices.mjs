@@ -38,8 +38,9 @@ import * as P from './lib/patch-catalog.mjs';
 import { review, domainOf, isOfficial } from './lib/price-review.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
-const CATALOG_FILE = path.join(ROOT, 'js/data/catalog.js');
-const CARDS_FILE = path.join(ROOT, 'js/data/cards.js');
+/* the tests point these at copies, so a run never rewrites a file other tests are reading */
+const CATALOG_FILE = process.env.CATALOG_FILE || path.join(ROOT, 'js/data/catalog.js');
+const CARDS_FILE = process.env.CARDS_FILE || path.join(ROOT, 'js/data/cards.js');
 const PAGES_FILE = process.env.PRICING_PAGES_FILE || path.join(ROOT, 'scripts/data/pricing-pages.json');
 const PACE_MS = Number(process.env.GEMINI_PACE_MS || 13000);   /* ~4.6 a minute: under the Flash free limit */
 

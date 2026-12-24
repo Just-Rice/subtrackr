@@ -109,9 +109,11 @@ test('the monthly check finds each provider’s own pages, reads them, applies s
 test('pages that were read and showed prices are remembered, and the next run reads them without asking again', async () => {
   const pagesFile = path.join(os.tmpdir(), 'subtrackr-pages-' + process.pid + '.json');
   fs.writeFileSync(pagesFile, '{}\n');
-  const env = { PRICING_PAGES_FILE: pagesFile };
-  const catalog = path.join(ROOT, 'js/data/catalog.js'), cards = path.join(ROOT, 'js/data/cards.js');
-  const catalogBefore = fs.readFileSync(catalog, 'utf8'), cardsBefore = fs.readFileSync(cards, 'utf8');
+  /* copies: the other test files load the real ones at the same time */
+  const catalog = path.join(os.tmpdir(), 'subtrackr-catalog-' + process.pid + '.js'), cards = path.join(os.tmpdir(), 'subtrackr-cards-' + process.pid + '.js');
+  const env = { PRICING_PAGES_FILE: pagesFile, CATALOG_FILE: catalog, CARDS_FILE: cards };
+  const catalogBefore = fs.readFileSync(path.join(ROOT, 'js/data/catalog.js'), 'utf8'), cardsBefore = fs.readFileSync(path.join(ROOT, 'js/data/cards.js'), 'utf8');
+  fs.writeFileSync(catalog, catalogBefore); fs.writeFileSync(cards, cardsBefore);
   try {
     let fake = fakeGemini();
     await withServer(fake, report => runCheck(fake.server, ['--only', 'netflix,amex-gold', '--report', report], env));
@@ -120,13 +122,13 @@ test('pages that were read and showed prices are remembered, and the next run re
       'card:amex-gold': 'https://www.americanexpress.com/us/credit-cards/card/gold-card/',
       netflix: { US: 'https://help.netflix.com/en/node/24926' }
     }, 'GB was read but showed no figures, DE was not the provider’s site');
+    assert.notEqual(fs.readFileSync(catalog, 'utf8'), catalogBefore, 'the changes were written');
     fs.writeFileSync(catalog, catalogBefore); fs.writeFileSync(cards, cardsBefore);
     fake = fakeGemini();
     await withServer(fake, report => runCheck(fake.server, ['--only', 'amex-gold', '--dry-run', '--report', report], env));
     assert.ok(!fake.seen.some(r => /give the official web page/.test(r.prompt)), 'a known page is read without asking for one');
   } finally {
-    fs.writeFileSync(catalog, catalogBefore); fs.writeFileSync(cards, cardsBefore);
-    fs.rmSync(pagesFile, { force: true });
+    [pagesFile, catalog, cards].forEach(f => fs.rmSync(f, { force: true }));
   }
 });
 
