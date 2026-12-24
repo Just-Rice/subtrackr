@@ -284,6 +284,26 @@ function events(st, from, to) {
   return out;
 }
 
+/* what can still be claimed before it lapses, the nearest deadline first.
+   → { items: [{ card, credit, now, usd }], totalUsd, soonest, soonDays, soonUsd, soonNames } */
+const CLAIM_DAYS = 31;
+function claimable(st, today) {
+  const items = [];
+  st.cards.filter(function (c) { return c.active; }).forEach(function (c) {
+    credits(c).forEach(function (cr) {
+      if (cr.auto || cr.cadence === 'once') return;
+      const now = creditNow(c, cr, today);
+      if (now.available <= 0 || now.daysLeft > CLAIM_DAYS) return;
+      items.push({ card: c, credit: cr, now: now, usd: M.toUsd(now.available, c.cur) });
+    });
+  });
+  items.sort(function (a, b) { return a.now.to < b.now.to ? -1 : a.now.to > b.now.to ? 1 : b.usd - a.usd; });
+  const soon = items.length ? items.filter(function (x) { return x.now.to === items[0].now.to; }) : [];
+  const usd = function (x) { return x.usd; };
+  return { items: items, totalUsd: U.sum(items, usd), soonest: soon.length ? soon[0].now.to : '', soonDays: soon.length ? soon[0].now.daysLeft : null,
+           soonUsd: U.sum(soon, usd), soonNames: soon.slice(0, 3).map(function (x) { return x.credit.name; }) };
+}
+
 const WARN_DAYS = { monthly: 5, quarterly: 14, semiannual: 21, yearly: 30, cardyear: 30 };
 
 function alerts(st) {
@@ -295,9 +315,8 @@ function alerts(st) {
       const now = creditNow(c, cr, t);
       if (now.available <= 0 || now.daysLeft > WARN_DAYS[cr.cadence]) return;
       out.push({ id: 'credit:' + c.id + ':' + cr.id + ':' + now.key, priority: 2, tone: 'warn', date: now.to,
-        title: 'Use your ' + M.fmtMoney(now.available, c.cur) + ' ' + cr.name + ' credit — ' +
-               (now.daysLeft === 0 ? 'last day today' : 'expires ' + D.relDay(now.daysLeft)),
-        body: c.name + ' · resets ' + D.fmtDate(D.addDays(now.to, 1), { day: 'numeric', month: 'short' }) + '.',
+        title: 'Your ' + M.fmtMoney(now.available, c.cur) + ' ' + cr.name + ' credit is gone after ' + D.sayDay(now.to),
+        body: 'It is on your ' + c.name + '. A new one starts on ' + D.fmtDate(D.addDays(now.to, 1), { day: 'numeric', month: 'long' }) + '.',
         action: { type: 'card', id: c.id } });
     });
     const b = bonus(st, c, t);
@@ -314,9 +333,9 @@ function alerts(st) {
       if (days <= 30) {
         const v = value(st, c, t);
         out.push({ id: 'fee:' + c.id + ':' + next, priority: 3, tone: v.getting >= 0 ? 'info' : 'warn', date: next,
-          title: c.name + '’s ' + M.fmtMoney(c.fee, c.cur, { dec: 0 }) + ' fee is due ' + D.relDay(days),
-          body: 'This card-year it returned ' + M.fmtMoney(v.creditsUsed + v.rewardsEarned + v.perks, c.cur, { dec: 0 }) +
-                (v.getting >= 0 ? ' — more than the fee.' : ' — less than the fee. Worth keeping?'),
+          title: c.name + ' takes its ' + M.fmtMoney(c.fee, c.cur, { dec: 0 }) + ' fee ' + (days < 2 ? '' : 'on ') + (days < 2 ? D.sayDay(next) : D.fmtDate(next, { day: 'numeric', month: 'long' })),
+          body: 'It has given you ' + M.fmtMoney(v.creditsUsed + v.rewardsEarned + v.perks, c.cur, { dec: 0 }) +
+                (v.getting >= 0 ? ' back this year, which is more than the fee.' : ' back this year, which is less than the fee. Worth keeping?'),
           action: { type: 'card', id: c.id } });
       }
     }
@@ -327,7 +346,7 @@ function alerts(st) {
 ST.cardvalue = { PER_YEAR: PER_YEAR, def: def, credits: credits, earnList: earnList, multiplier: multiplier,
                  rewardRate: rewardRate, unitLabel: unitLabel, cardYear: cardYear, periodKey: periodKey,
                  periodBounds: periodBounds, periodsInYear: periodsInYear, creditNow: creditNow,
-                 value: value, portfolio: portfolio, bonus: bonus, coverFor: coverFor, bestCardFor: bestCardFor,
+                 value: value, portfolio: portfolio, bonus: bonus, coverFor: coverFor, bestCardFor: bestCardFor, claimable: claimable,
                  events: events, alerts: alerts };
 
 })(window.ST = window.ST || {});

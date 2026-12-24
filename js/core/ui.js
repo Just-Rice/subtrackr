@@ -1,5 +1,5 @@
 /* ui.js — DOM helpers shared by every view: query shortcuts, display-currency
- * formatting, the modal, toasts and a few markup builders.
+ * formatting, the status strip, the modal and a few markup builders.
  */
 
 (function (ST) {
@@ -18,14 +18,86 @@ function usd(v, opts) { return M.fmtMoney(M.fromUsd(v, settings().currency), set
 /* an amount in its own currency, re-expressed in the display currency */
 function amt(amount, cur, opts) { return usd(M.toUsd(amount, cur), opts); }
 
-/* ── toast ── */
-let toastTimer = null;
+/* ── the status strip ──
+   One line at the foot of every screen. In order of weight:
+     trouble  something is wrong and stays wrong until it is fixed (not saved)
+     toast    a passing remark, six seconds, then whatever was there before
+     say      what the last change did, with its Undo; stays until the next one
+     idle     everything is saved */
+const IDLE = 'Everything is saved on this device.';
+const PASSING_MS = 6000;
+let said = null;         /* { msg, undo } */
+let passing = '';
+let trouble = null;      /* { msg, label, fn } */
+let passingTimer = null;
+
+function paintStrip() {
+  const el = $('#strip'), btn = $('#stripBtn');
+  const fixed = trouble && !passing;
+  $('#stripMsg').textContent = passing || (trouble ? trouble.msg : said ? said.msg : IDLE);
+  el.classList.toggle('is-trouble', !!trouble);
+  btn.textContent = fixed ? trouble.label : 'Undo';
+  btn.hidden = !(fixed || (!passing && !trouble && said && said.undo));
+}
+function announce(msg) {
+  /* emptied first, so the same sentence twice in a row is still read out */
+  $('#announce').textContent = '';
+  setTimeout(function () { $('#announce').textContent = msg; }, 30);
+}
+function say(msg, undo) {
+  said = { msg: msg, undo: undo || null };
+  passing = '';
+  clearTimeout(passingTimer);
+  paintStrip();
+  announce(msg + (undo ? ' Undo is at the bottom of the screen.' : ''));
+}
 function toast(msg) {
-  const el = $('#toast');
-  el.textContent = msg;
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(function () { el.hidden = true; }, 2800);
+  passing = msg;
+  clearTimeout(passingTimer);
+  passingTimer = setTimeout(function () { passing = ''; paintStrip(); }, PASSING_MS);
+  paintStrip();
+  announce(msg);
+}
+function setTrouble(msg, label, fn) {
+  const fresh = !trouble || trouble.msg !== msg;
+  trouble = { msg: msg, label: label, fn: fn };
+  passing = '';
+  paintStrip();
+  if (fresh) announce(msg);
+}
+function clearTrouble() { trouble = null; paintStrip(); }
+/* the data was replaced from somewhere else, so the old Undo no longer fits it */
+function forgetUndo() { if (said) said.undo = null; paintStrip(); }
+
+function wireStrip() {
+  $('#stripBtn').addEventListener('click', function () {
+    if (trouble) { trouble.fn(); return; }
+    const undo = said && said.undo;
+    if (undo) undo();
+  });
+  paintStrip();
+}
+
+/* a figure that rolls to its new value instead of jumping. The real value is
+   there for screen readers from the start. */
+function roll(el, from, to, fmt) {
+  if (from == null || Math.abs(from - to) < 0.005 || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(to); return; }
+  const t0 = performance.now(), ms = 500;
+  (function step(now) {
+    if (!document.contains(el)) return;
+    const p = Math.min(1, Math.max(0, (now - t0) / ms)), eased = 1 - Math.pow(1 - p, 3);
+    el.textContent = fmt(from + (to - from) * eased);
+    if (p < 1) requestAnimationFrame(step);
+  })(t0);
+}
+
+/* the top of a screen: a small title, one huge figure, one sentence.
+   o: { id, title, figure, note, bad, extra } — figure and note are markup;
+   with nothing to count yet the title stands alone */
+function hero(o) {
+  return '<div class="hero' + (o.figure ? '' : ' is-plain') + '"><h1' + (o.id ? ' id="' + o.id + '"' : '') + '>' + U.esc(o.title) + '</h1>' +
+    (o.figure ? '<p class="big' + (o.bad ? ' bad' : '') + '">' + o.figure + '</p>' : '') +
+    (o.note ? '<p class="hero-note">' + o.note + '</p>' : '') + (o.extra || '') + '</div>';
 }
 
 /* ── modal ── */
@@ -40,6 +112,7 @@ function openModal(title, bodyHtml, opts) {
   /* a modal opened from inside another keeps the original trigger to return to */
   if ($('#modal').hidden) returnFocus = document.activeElement;
   dirty = false;
+  if (!o.keepMessage && passing) { passing = ''; paintStrip(); }
   onClose = o.onClose || null;
   $('#modalTitle').textContent = title;
   $('#modalBody').innerHTML = bodyHtml;
@@ -51,10 +124,33 @@ function openModal(title, bodyHtml, opts) {
   return $('#modalBody');
 }
 
-/* force skips the "discard changes?" prompt — for saves, not for Escape */
+/* closing over something half typed asks once, underneath it, so nothing typed
+   is covered up or lost. Closing again means yes. */
+function askDiscard() {
+  if ($('#discardAsk')) { closeModal(true); return; }
+  $('#modalBody').insertAdjacentHTML('beforeend', '<div class="slip slip-in" id="discardAsk" role="group" aria-label="Not saved"><p><strong>This isn’t saved yet.</strong> Close it and what you typed is gone.</p>' +
+    '<div class="slip-btns"><button class="btn btn-primary" type="button" id="discardNo">Keep typing</button><button class="btn" type="button" id="discardYes">Close anyway</button></div></div>');
+  const box = $('#discardAsk'), was = document.activeElement;
+  $('#discardYes').addEventListener('click', function () { closeModal(true); });
+  $('#discardNo').addEventListener('click', function () { box.remove(); if (was && document.contains(was)) was.focus(); });
+  box.scrollIntoView({ block: 'nearest' });
+  $('#discardNo').focus();
+}
+
+/* a step Undo can't take back → Promise<boolean> */
+function ask(title, body, yes) {
+  return new Promise(function (resolve) {
+    let ok = false;
+    openModal(title, '<p class="lead">' + U.esc(body) + '</p><div class="modal-foot"><button class="btn" type="button" data-close>Cancel</button>' +
+      '<button class="btn btn-primary" type="button" id="askYes">' + U.esc(yes) + '</button></div>', { onClose: function () { resolve(ok); } });
+    $('#askYes').addEventListener('click', function () { ok = true; closeModal(true); });
+  });
+}
+
+/* force skips the question: for saves, not for Escape */
 function closeModal(force) {
   if ($('#modal').hidden) return;
-  if (force !== true && dirty && !confirm('Discard your changes?')) return;
+  if (force !== true && dirty) { askDiscard(); return; }
   dirty = false;
   const cb = onClose;
   onClose = null;
@@ -161,12 +257,6 @@ function eventLogo(state, ref, color, size) {
   return logoSrc(key) ? logo(name, color, size || 24, key) : dot(color);
 }
 
-function stat(label, valueHtml, note, cls) {
-  return '<div class="stat"><div class="stat-label">' + U.esc(label) + '</div>' +
-    '<div class="stat-value' + (cls ? ' ' + cls : '') + '">' + valueHtml + '</div>' +
-    '<div class="stat-note">' + (note || '') + '</div></div>';
-}
-
 function empty(msg, actionHtml) {
   return '<div class="empty"><p>' + msg + '</p>' + (actionHtml || '') + '</div>';
 }
@@ -186,7 +276,7 @@ function optionList(items, selected) {
 
 function currencyOptions(selected) {
   return optionList(Object.keys(CURRENCIES).sort().map(function (c) {
-    return { value: c, label: c + ' — ' + CURRENCIES[c].name };
+    return { value: c, label: c + ', ' + CURRENCIES[c].name };
   }), selected);
 }
 
@@ -215,10 +305,11 @@ function download(filename, text, type) {
   setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
 }
 
-ST.ui = { $: $, $$: $$, settings: settings, region: region, usd: usd, amt: amt, toast: toast,
-          openModal: openModal, closeModal: closeModal, markDirty: markDirty, wireModal: wireModal,
+ST.ui = { $: $, $$: $$, settings: settings, region: region, usd: usd, amt: amt, toast: toast, say: say,
+          trouble: setTrouble, clearTrouble: clearTrouble, forgetUndo: forgetUndo, wireStrip: wireStrip, roll: roll, hero: hero,
+          openModal: openModal, ask: ask, closeModal: closeModal, markDirty: markDirty, wireModal: wireModal,
           logo: logo, logoSrc: logoSrc, subLogoKey: subLogoKey, eventLogo: eventLogo,
-          dot: dot, stat: stat, empty: empty, bar: bar, optionList: optionList,
+          dot: dot, empty: empty, bar: bar, optionList: optionList,
           currencyOptions: currencyOptions, spendCatOptions: spendCatOptions, download: download };
 
 })(window.ST = window.ST || {});

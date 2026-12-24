@@ -13,20 +13,114 @@ const VIEWS = ['overview', 'subs', 'cards', 'spending', 'calendar', 'data'];
 
 const app = ST.app = { state: null, route: null };
 
-app.save = function () {
-  S.save(app.state, function () { UI.toast('Could not save — browser storage is unavailable.'); });
+/* ── saving ──
+   Every change waits here until the browser has really kept it. If it will not,
+   the strip says so until it does, and leaving the page asks first. */
+let waiting = [];          /* what each unsaved change did, in its own words */
+let failing = false;
+
+function saved() {
+  const was = failing;
+  waiting = [];
+  failing = false;
+  if (was) { UI.clearTrouble(); UI.say('Saved. Nothing was lost.'); }
+}
+function notSaved() {
+  const first = !failing;
+  failing = true;
+  UI.trouble(S.bytesUsed() ? 'Not saved yet. Keep this page open.' : 'Nothing is being saved on this device.', 'What to do', openUnsaved);
+  if (first && $('#modal').hidden) openUnsaved();
+}
+
+app.save = function (what) {
+  if (what) waiting.push(what);
+  S.save(app.state, notSaved, saved);
   if (ST.account) ST.account.changed();
+};
+
+/* the worst moment this app has: the change is on screen and nowhere else */
+function openUnsaved() {
+  const s = app.state, kept = S.bytesUsed() > 0;
+  const recent = waiting.slice(-4);
+  UI.openModal(kept ? (waiting.length > 1 ? 'Your last ' + waiting.length + ' changes aren’t saved.' : 'Your last change isn’t saved.') : 'This browser won’t let Subtrackr save.',
+    '<p class="lead">' + (kept
+      ? 'Everything before ' + (waiting.length > 1 ? 'them is safe. Only these are waiting.' : 'it is safe. Only this one is waiting.')
+      : 'What you add is here until you close the page, and then it is gone. A private window or blocked site data usually causes this.') + '</p>' +
+    '<ul class="lines">' + recent.map(function (w) {
+      return '<li class="line"><span class="line-main">' + U.esc(w) + '</span><strong class="bad">Waiting</strong></li>';
+    }).join('') + (kept ? '<li class="line"><span class="line-main">Your ' + U.plural(s.subs.length, 'subscription') + ' and ' + U.plural(s.cards.length, 'card') +
+      ' as they were before</span><strong>Safe</strong></li>' : '') + '</ul>' +
+    '<div class="slip slip-in"><p>' + (kept ? 'Your browser may have run out of room. Clear some space and try again, or keep a copy as a file.'
+      : 'Allow site data for this page and try again, or keep a copy as a file. You can load it back in Settings.') + '</p>' +
+      '<div class="slip-btns"><button class="btn btn-primary" type="button" id="saveRetry">Try again</button>' +
+      '<button class="btn" type="button" id="saveCopy">Save a copy as a file</button></div></div>');
+  $('#saveRetry').addEventListener('click', function () {
+    S.saveNowAsync(app.state).then(function (ok) {
+      if (ok) { saved(); UI.closeModal(true); app.render(); } else UI.toast('Still no room. Your change is safe while this page is open.');
+    });
+  });
+  $('#saveCopy').addEventListener('click', function () { app.downloadCopy(); });
+}
+app.downloadCopy = function () {
+  UI.download('subtrackr-' + ST.dates.todayStr() + '.json', JSON.stringify(S.exportPayload(app.state), null, 2), 'application/json');
+  UI.toast('Copy saved to your downloads. You can load it back in Settings.');
+};
+window.addEventListener('beforeunload', function (e) { if (failing) { e.preventDefault(); e.returnValue = ''; } });
+
+/* ── changing things ──
+   Everything a person does to their data goes through here, so every change is
+   said out loud and can be taken back. fn may return the sentence instead. */
+app.change = function (said, fn, opts) {
+  const o = opts || {};
+  const before = S.snapshot(app.state);
+  const own = fn(app.state);
+  const msg = typeof own === 'string' ? own : said;
+  app.save(msg);
+  if (o.go) app.go(o.go); else { app.render(); keepFocus(); }
+  UI.say(msg, function () {
+    S.restore(app.state, before);
+    if (o.onUndo) o.onUndo();
+    app.save('Undone');
+    app.render();
+    UI.say('Undone. It is back how it was.');
+    keepFocus();
+  });
+};
+/* the button that was pressed is often gone after the change */
+function keepFocus() { if (document.activeElement === document.body && $('#modal').hidden) $('#main').focus({ preventScroll: true }); }
+
+/* the same for a setting */
+app.set = function (said, patch) {
+  const was = {};
+  Object.keys(patch).forEach(function (k) { was[k] = app.state.settings[k]; });
+  function put(p) { Object.assign(app.state.settings, p); app.refreshChrome(); app.render(); }
+  put(patch);
+  app.save(said);
+  UI.say(said, function () { put(was); app.save('Undone'); UI.say('Undone. It is back how it was.'); });
 };
 
 app.replaceState = function (next) {
   app.state = next;
   M.setRates(next.fx && next.fx.rates);
+  UI.forgetUndo();
+  ST.views.overview.leave();
 };
+
+/* ── where you are ── four sections, and the screens inside each */
+const SECTIONS = {
+  bill: [['#/overview', 'This month'], ['#/subs', 'Subscriptions'], ['#/calendar', 'Calendar'], ['#/subs/browse', 'Find a service'], ['#/subs/compare', 'Compare']],
+  cards: [['#/cards', 'Your cards'], ['#/cards/browse', 'Find a card']],
+  spending: [['#/spending', 'This month'], ['#/spending/budgets', 'Budgets']],
+  settings: []
+};
+const SECTION_OF = { overview: 'bill', subs: 'bill', calendar: 'bill', cards: 'cards', spending: 'spending', data: 'settings' };
+const ALIAS = { bill: 'overview', settings: 'data' };
 
 function parseHash() {
   const h = (location.hash || '').replace(/^#\/?/, '');
   const parts = h.split('?')[0].split('/').filter(Boolean);
-  return { view: VIEWS.indexOf(parts[0]) >= 0 ? parts[0] : 'overview', sub: parts[1] || '',
+  const name = ALIAS[parts[0]] || parts[0];
+  return { view: VIEWS.indexOf(name) >= 0 ? name : 'overview', sub: parts[1] || '',
            params: new URLSearchParams(h.split('?')[1] || '') };
 }
 
@@ -36,21 +130,29 @@ app.go = function (hash) {
 
 app.render = function () {
   const r = app.route;
+  const section = SECTION_OF[r.view];
   VIEWS.forEach(function (v) { $('#view-' + v).hidden = v !== r.view; });
-  $$('[data-route]').forEach(function (a) {
-    if (a.dataset.route === r.view) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  $$('[data-section]').forEach(function (a) {
+    if (a.dataset.section === section) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   });
+  const tabs = SECTIONS[section];
+  const here = '#/' + r.view + (r.sub && tabs.some(function (t) { return t[0] === '#/' + r.view + '/' + r.sub; }) ? '/' + r.sub : '');
+  $('#subnav').hidden = !tabs.length;
+  $('#subnav').innerHTML = tabs.map(function (t) {
+    return '<a href="' + t[0] + '"' + (t[0] === here ? ' aria-current="page"' : '') + '>' + t[1] + '</a>';
+  }).join('');
+  /* on a phone the row scrolls sideways, so keep the current one in sight */
+  const on = $('#subnav [aria-current]');
+  if (on) $('#subnav').scrollLeft = on.offsetLeft - ($('#subnav').clientWidth - on.offsetWidth) / 2;
   const view = ST.views[r.view];
   if (view) view.render(r);
-  const s = app.state;
-  $('#countSubs').textContent = s.subs.filter(function (x) { return x.active; }).length || '';
-  $('#countCards').textContent = s.cards.filter(function (x) { return x.active; }).length || '';
   if (ST.ai) ST.ai.refresh();
 };
 
 function onRoute(focus) {
+  const from = app.route && app.route.view;
   app.route = parseHash();
-  closeDrawer();
+  if (ST.views.overview.leave && from === 'overview' && app.route.view !== 'overview') ST.views.overview.leave();
   app.render();
   if (focus && $('#modal').hidden) {
     window.scrollTo(0, 0);
@@ -63,14 +165,12 @@ app.act = function (ref) {
   if (!ref) return;
   if (ref.type === 'sub') {
     const sub = ST.views.subs.findSub(ref.id);
-    app.go('#/subs');
     if (sub) ST.views.subs.openForm(sub);
   } else if (ref.type === 'card') {
     app.go('#/cards');
     if (ST.views.cards.focus) ST.views.cards.focus(ref.id);
   } else if (ref.type === 'price') {
     const sub = ST.views.subs.findSub(ref.id);
-    app.go('#/subs');
     if (sub) ST.views.subs.openPriceChange(sub);
   } else if (ref.type === 'budget') {
     app.go('#/spending/budgets');
@@ -96,7 +196,7 @@ function applyTheme() {
   document.documentElement.setAttribute('data-theme', t);
   document.documentElement.setAttribute('data-textsize', app.state.settings.textsize);
   if (ST.lock) ST.lock.savePrefs(app.state.settings);   /* so the lock screen matches */
-  $('#themeBtn').textContent = 'Theme: ' + t;
+  $('#themeSelect').value = t;
   $('#textSizeSelect').value = app.state.settings.textsize;
 }
 
@@ -111,7 +211,7 @@ function fxAgeHours() {
 
 app.refreshFx = function (manual) {
   if (!navigator.onLine) {
-    if (manual) UI.toast('Offline — using the built-in rate table.');
+    if (manual) UI.toast('You are offline, so the built-in rates stay in use.');
     return Promise.resolve(false);
   }
   return fetch('https://open.er-api.com/v6/latest/USD')
@@ -130,13 +230,13 @@ app.refreshFx = function (manual) {
       M.setRates(keep);
       /* saved here, but not a change to sync: every device refreshes rates on its
          own, and counting that would make two devices "both changed" every day */
-      S.save(app.state, function () { UI.toast('Could not save — browser storage is unavailable.'); });
+      S.save(app.state, notSaved, saved);
       app.render();
-      if (manual) UI.toast('Exchange rates updated.');
+      if (manual) UI.toast('Exchange rates are up to date.');
       return true;
     })
     .catch(function () {
-      if (manual) UI.toast('Rate service unreachable — using the built-in table.');
+      if (manual) UI.toast('The rate service did not answer. The rates you had are still in use.');
       return false;
     });
 };
@@ -144,10 +244,10 @@ app.refreshFx = function (manual) {
 /* ── reminders and install ── */
 
 const NOTIFIED = 'subtrackr.notified';
-const ROUTE_FOR = { sub: 'subs', price: 'subs', card: 'cards', budget: 'spending/budgets' };
+const ROUTE_FOR = { card: 'cards', budget: 'spending/budgets' };     /* everything else is on the bill */
 
 /* Browsers only let a page notify while it is running, so reminders fire
-   when the app is opened or brought back to the front — at most once each. */
+   when the app is opened or brought back to the front, and at most once each. */
 function notifyDue() {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
   let sent = {};
@@ -190,34 +290,18 @@ app.install = function () {
   installPrompt.userChoice.then(function () { installPrompt = null; app.render(); });
 };
 
-/* ── phone drawer ── */
-
-function openDrawer() {
-  $('#side').classList.add('open');
-  $('#drawerBackdrop').hidden = false;
-  $('#moreBtn').setAttribute('aria-expanded', 'true');
-  const first = $('#side .nav-link');
-  if (first) first.focus();
-}
-function closeDrawer() {
-  $('#side').classList.remove('open');
-  $('#drawerBackdrop').hidden = true;
-  $('#moreBtn').setAttribute('aria-expanded', 'false');
-}
-
-/* ── the "+ Add" chooser ── */
-
-const ICON_PLUS = '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+/* ── the "Add" chooser ── */
 
 function openAddChooser() {
   const choices = [
-    { id: 'catalogue', title: 'Subscription from the catalogue', body: 'Prices filled in for ' + UI.region().name + '.' },
-    { id: 'custom', title: 'Custom subscription', body: 'Anything that isn\'t listed.' }
+    { id: 'catalogue', title: 'A subscription', body: 'Pick it from the list. ' + UI.region().name + ' prices are filled in.' },
+    { id: 'custom', title: 'Something that isn’t listed', body: 'Rent, the gym, a local paper.' }
   ];
-  if (ST.views.cards.openAdd) choices.push({ id: 'card', title: 'Credit card', body: 'Track its fee, credits and rewards.' });
-  if (ST.views.spending.openExpense) choices.push({ id: 'expense', title: 'Expense', body: 'One-off spending, or import a statement.' });
-  UI.openModal('Add', '<div class="choice-list">' + choices.map(function (c) {
-    return '<button class="choice" type="button" data-choice="' + c.id + '">' + ICON_PLUS +
+  if (ST.views.cards.openAdd) choices.push({ id: 'card', title: 'A credit card', body: 'Its fee, and what it owes you back.' });
+  if (ST.views.spending.openExpense) choices.push({ id: 'expense', title: 'Something you bought', body: 'A one-off, typed in.' });
+  if (ST.views.spending.openImport) choices.push({ id: 'statement', title: 'A bank statement', body: 'Finds charges you forgot about.' });
+  UI.openModal('What are you adding?', '<div class="choice-list">' + choices.map(function (c) {
+    return '<button class="choice" type="button" data-choice="' + c.id + '">' +
       '<span class="choice-text"><strong>' + U.esc(c.title) + '</strong><span>' + U.esc(c.body) + '</span></span></button>';
   }).join('') + '</div>');
 }
@@ -227,7 +311,8 @@ function pickChoice(id) {
   if (id === 'catalogue') { app.go('#/subs/browse'); setTimeout(function () { $('#search').focus(); }, 0); }
   else if (id === 'custom') ST.views.subs.openForm(null);
   else if (id === 'card') { app.go('#/cards'); ST.views.cards.openAdd(); }
-  else if (id === 'expense') { app.go('#/spending'); ST.views.spending.openExpense(); }
+  else if (id === 'expense') ST.views.spending.openExpense();
+  else if (id === 'statement') ST.views.spending.openImport();
 }
 
 function wire() {
@@ -236,31 +321,16 @@ function wire() {
   $('#regionSelect').addEventListener('change', function (e) {
     const r = REGION_BY_CODE[e.target.value];
     if (!r) return;
-    app.state.settings.region = r.code;
-    app.state.settings.currency = r.cur;
-    $('#currencySelect').value = r.cur;
-    app.save(); app.render();
-    UI.toast('Prices now quoted for ' + r.name + '.');
+    app.set('Prices are for ' + r.name + ' now.', { region: r.code, currency: r.cur });
   });
   $('#currencySelect').addEventListener('change', function (e) {
-    app.state.settings.currency = e.target.value; app.save(); app.render();
+    app.set('Totals are in ' + CURRENCIES[e.target.value].name + ' now.', { currency: e.target.value });
   });
-  $('#themeBtn').addEventListener('click', function () {
-    const t = app.state.settings.theme;
-    app.state.settings.theme = t === 'auto' ? 'light' : t === 'light' ? 'dark' : 'auto';
-    applyTheme(); app.save();
+  $('#themeSelect').addEventListener('change', function (e) {
+    app.set({ auto: 'Subtrackr follows this device now.', light: 'Light it is.', dark: 'Dark it is.' }[e.target.value], { theme: e.target.value });
   });
   $('#textSizeSelect').addEventListener('change', function (e) {
-    app.state.settings.textsize = e.target.value;
-    applyTheme(); app.save(); app.render();
-  });
-
-  $('#moreBtn').addEventListener('click', function () {
-    if ($('#side').classList.contains('open')) closeDrawer(); else openDrawer();
-  });
-  $('#drawerBackdrop').addEventListener('click', closeDrawer);
-  document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape' && $('#side').classList.contains('open') && $('#modal').hidden) { closeDrawer(); $('#moreBtn').focus(); }
+    app.set('Text is ' + e.target.selectedOptions[0].textContent.toLowerCase() + ' now.', { textsize: e.target.value });
   });
 
   document.addEventListener('click', function (e) {
@@ -280,6 +350,7 @@ function boot(loaded) {
 
   app.refreshChrome();
   UI.wireModal();
+  UI.wireStrip();
   wire();
   VIEWS.forEach(function (v) { if (ST.views[v] && ST.views[v].wire) ST.views[v].wire(); });
   onRoute(false);
@@ -287,12 +358,12 @@ function boot(loaded) {
   if (loaded.from === 'v1') {
     /* write v2 straight away; the v1 key stays behind as a backup */
     S.saveNow(app.state);
-    UI.toast('Your subscriptions were carried over to the new version.');
+    UI.say('Your subscriptions came with you to the new version.');
   } else if (loaded.from === 'blocked') {
-    UI.toast('Browser storage is blocked here — nothing you add will be saved.');
+    notSaved();
   }
   try {
-    if (sessionStorage.getItem('subtrackr.erased')) { sessionStorage.removeItem('subtrackr.erased'); UI.toast('Everything erased.'); }
+    if (sessionStorage.getItem('subtrackr.erased')) { sessionStorage.removeItem('subtrackr.erased'); UI.say('Everything is erased. This is a fresh start.'); }
   } catch (e) { /* storage blocked */ }
 
   if (ST.account) ST.account.init();   /* only does anything for someone who signed in before */

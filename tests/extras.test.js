@@ -21,7 +21,7 @@ test('advisor: one tier down, overlap, a covering card credit, and low use', () 
   const tips = ctx.ST.advisor.tips(st);
   const byId = Object.fromEntries(tips.map(t => [t.id, t]));
   assert.ok(byId['down:n'], 'Netflix Premium → Standard');
-  assert.match(byId['down:n'].title, /Premium → Standard$/, 'one step down, not to the ads tier');
+  assert.match(byId['down:n'].title, /from Premium to Standard$/, 'one step down, not to the ads tier');
   assert.equal(Math.round(byId['down:n'].saveUsd), 84);
   assert.ok(!byId['down:s'], 'Spotify Individual is not pushed to Student');
   assert.ok(byId['overlap:audio.music']);

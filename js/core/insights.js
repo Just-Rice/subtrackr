@@ -1,15 +1,30 @@
-/* insights.js — things worth telling you about, most urgent first.
+/* insights.js — things worth a notification, most urgent first.
  *
- * The overview shows only the single most urgent alert; the rest live on the
- * tab each one is about. Priority: a trial ending, a card credit about to
- * expire, a budget overspent, a catalogue price change, then a renewal due.
- * Each alert has a stable id so a dismissal sticks.
+ * Priority: a charge after cancelling, a trial ending, a card credit about to
+ * lapse, a budget overspent, a catalogue price change, then a renewal due.
+ * Each alert has a stable id so a dismissal sticks. The words are written for a
+ * lock screen: what happened, to what, by when. The decision slip on the bill
+ * asks its own questions (questions.js) but shares these ids where it can, so
+ * answering in one place silences the other.
  */
 
 (function (ST) {
 'use strict';
 
 const D = ST.dates, L = ST.ledger, M = ST.money;
+
+function claimAlerts(st) {
+  if (!ST.claims) return [];
+  return ST.claims.list(st).filter(function (c) { return c.status === 'new'; }).map(function (c) {
+    const amount = M.fmtMoney(c.expense.amount, c.expense.cur);
+    return {
+      id: 'claim:' + c.expense.id, priority: 0, tone: 'warn', date: c.expense.date,
+      title: c.sub.name + ' charged you ' + amount + (c.kind === 'cancelled' ? ' after you cancelled' : ' while it was paused'),
+      body: c.kind === 'cancelled' ? 'The message to get it back is ready to send.' : 'Pausing in Subtrackr does not cancel it with ' + c.sub.name + '.',
+      action: { route: '#/overview' }
+    };
+  });
+}
 
 function trialAlerts(st) {
   return L.activeSubs(st).filter(function (s) {
@@ -19,9 +34,9 @@ function trialAlerts(st) {
     const d = D.daysUntil(s.trialEnds);
     return {
       id: 'trial:' + s.id + ':' + s.trialEnds, priority: 1, tone: 'warn', date: s.trialEnds,
-      title: s.name + ' free trial ends ' + (d <= 1 ? D.relDay(d) : 'in ' + d + ' days'),
-      body: 'Cancel by ' + D.fmtDate(D.addDays(s.trialEnds, -1), { day: 'numeric', month: 'short' }) +
-            ' or it renews at ' + M.fmtMoney(s.amount, s.cur) + ' ' + M.cycle(s.cycle).label.toLowerCase() + '.',
+      title: s.name + ' stops being free ' + (d < 7 ? D.sayDay(s.trialEnds) : 'on ' + D.sayDay(s.trialEnds)),
+      body: d === 0 ? 'It is ' + M.fmtMoney(s.amount, s.cur) + ' ' + M.every(s.cycle) + ' from today.'
+        : 'Cancel by ' + (d === 1 ? 'tonight' : D.fmtLong(D.addDays(s.trialEnds, -1))) + ' or it takes ' + M.fmtMoney(s.amount, s.cur) + ' ' + M.every(s.cycle) + '.',
       action: { type: 'sub', id: s.id }
     };
   });
@@ -33,8 +48,8 @@ function renewalAlerts(st) {
     .map(function (x) {
       return {
         id: 'renew:' + x.sub.id + ':' + x.date, priority: 5, tone: 'info', date: x.date,
-        title: x.sub.name + ' renews ' + D.relDay(D.daysUntil(x.date)),
-        body: M.fmtMoney(x.sub.amount, x.sub.cur) + ' · ' + (x.sub.tierName || M.cycle(x.sub.cycle).label),
+        title: x.sub.name + ' takes ' + M.fmtMoney(x.sub.amount, x.sub.cur) + ' ' + D.sayDay(x.date),
+        body: x.sub.tierName || M.cycle(x.sub.cycle).label,
         action: { type: 'sub', id: x.sub.id }
       };
     });
@@ -42,7 +57,7 @@ function renewalAlerts(st) {
 
 /* every provider, filtered for dismissals, most urgent first */
 function alerts(st) {
-  let list = trialAlerts(st);
+  let list = claimAlerts(st).concat(trialAlerts(st));
   if (ST.cardvalue) list = list.concat(ST.cardvalue.alerts(st));
   if (ST.budgets) list = list.concat(ST.budgets.alerts(st));
   if (ST.priceWatch) list = list.concat(ST.priceWatch.alerts(st));

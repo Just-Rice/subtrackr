@@ -1,4 +1,4 @@
-/* cloud/ai.js — optional Gemini analysis. Off until turned on in Your data;
+/* cloud/ai.js — optional Gemini analysis. Off until turned on in Settings;
  * while off, nothing is sent anywhere and no AI code is loaded.
  *
  * Two ways to reach Gemini:
@@ -67,7 +67,7 @@ function viaKey(key, prompt, json) {
 
 let aiMod = null;
 function viaAccount(prompt, json) {
-  if (!ST.account || !ST.account.signedIn()) return Promise.reject(new Error('Sign in with Google in Your data first, or use your own Gemini key.'));
+  if (!ST.account || !ST.account.signedIn()) return Promise.reject(new Error('Sign in with Google in Settings first, or use your own Gemini key.'));
   const gen = json ? Object.assign({}, GEN, { responseMimeType: 'application/json', temperature: 0.1 }) : GEN;
   return ST.firebase.load().then(function (fb) {
     return ST.firebase.ensureAppCheck(fb).then(function () {
@@ -89,7 +89,7 @@ function describeAccountError(err) {
   if (/quota|429|exhausted|used up/i.test(msg)) return 'The shared Gemini allowance is used up on every model for now. Try again later, or use your own free key.';
   if (/high demand|overloaded|unavailable|\b50[03]\b/i.test(msg)) return 'Gemini is very busy right now. Try again in a minute.';
   if (/app.?check/i.test(msg)) return 'This copy of Subtrackr isn’t registered with Firebase App Check, so Gemini refused. Use your own Gemini key instead.';
-  if (/\b401\b|unauthenticated|authentication credential/i.test(msg)) return 'Your sign-in has expired. Sign in again in Your data, then try once more.';
+  if (/\b401\b|unauthenticated|authentication credential/i.test(msg)) return 'Your sign-in has expired. Sign in again in Settings, then try once more.';
   if (/timed? ?out|timeout/i.test(msg)) return 'Gemini took too long to answer. Try again in a moment.';
   if (/network|offline|failed to fetch/i.test(msg)) return 'Could not reach Gemini. Check your internet connection.';
   return 'Gemini could not answer: ' + msg;
@@ -133,7 +133,7 @@ function preview(kind, shown, always) {
 function showAnswer(title, text) {
   ST.ui.openModal(title,
     '<div class="ai-answer">' + ST.aidata.renderAnswer(text) + '</div>' +
-    '<p class="muted ai-foot">Written by Gemini from your Subtrackr data. AI can get things wrong — check anything that matters.</p>' +
+    '<p class="muted ai-foot">Written by Gemini from your Subtrackr data. It can be wrong, so check anything that matters.</p>' +
     '<div class="modal-foot"><button class="btn btn-primary" type="button" data-close>Done</button></div>', { wide: true });
 }
 
@@ -148,7 +148,7 @@ function fail(e) {
 }
 
 function needOn() {
-  ST.ui.toast('Turn on AI analysis in Your data first.');
+  ST.ui.toast('Turn on AI analysis in Settings first.');
   ST.app.go('#/data');
 }
 
@@ -181,7 +181,7 @@ function ask() {
   const UI = ST.ui, esc = ST.util.esc;
   UI.openModal('Ask about your money',
     '<form id="aiAskForm"><div class="field"><label for="aiQ">Your question</label><textarea id="aiQ" maxlength="600" rows="3" required></textarea></div>' +
-    '<div class="chips" style="margin:-4px 0 6px">' + EXAMPLES.map(function (q) { return '<button class="chip" type="button" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>' +
+    '<div class="chips">' + EXAMPLES.map(function (q) { return '<button class="chip" type="button" data-q="' + esc(q) + '">' + esc(q) + '</button>'; }).join('') + '</div>' +
     '<div class="modal-foot"><button class="btn" type="button" data-close>Cancel</button><button class="btn btn-primary" type="submit">Ask Gemini</button></div></form>',
     { focus: '#aiQ' });
   UI.$('#aiAskForm').addEventListener('click', function (e) {
@@ -218,21 +218,21 @@ function categorise(names) {
   });
 }
 
-/* ── Your data card ── */
+/* ── the Settings section ── */
 
 function cardHtml() {
   const s = settings();
   const on = enabled();
-  return '<section class="card" id="aiCard"><div class="card-head"><h2>AI analysis <span class="tag">Optional</span></h2></div>' +
+  return '<section class="card" id="aiCard"><div class="card-head"><h2>AI</h2></div>' +
     (on
-      ? '<p class="muted" style="margin:0">On, using ' + (s.mode === 'key' ? 'your own Gemini key (kept in this browser only)' : 'your Google account') + '. ' +
-          'Look for “Review my month”, “Ask about your money” and “Keep or cancel?” on the Overview, Spending and Cards tabs. ' +
+      ? '<p class="muted">On, using ' + (s.mode === 'key' ? 'your own Gemini key (kept in this browser only)' : 'your Google account') + '. ' +
+          'Look for “Review my month”, “Ask about your money” and “Keep or cancel?” on the Bill, Spending and Cards screens. ' +
           'Gemini only sees what you send it, and you see it first.</p>' +
-        '<p class="muted" style="margin:8px 0 0">Tries ' + ST.util.esc(GEMINI_MODELS[0].replace('gemini-', 'Gemini ').replace(/-/g, ' ')) +
+        '<p class="muted">Tries ' + ST.util.esc(GEMINI_MODELS[0].replace('gemini-', 'Gemini ').replace(/-/g, ' ')) +
           ' first and moves down to the next model whenever one’s free allowance runs out.</p>' +
         '<div class="row-btns"><button class="btn" type="button" id="aiShow">Show what is shared</button>' +
           '<button class="btn" type="button" id="aiOff">Turn off</button></div>'
-      : '<p class="muted" style="margin:0">Off. Nothing is sent to any AI and no AI code is loaded. ' +
+      : '<p class="muted">Off. Nothing is sent to any AI and no AI code is loaded. ' +
           'Turn it on for a written review of your month, answers to questions about your money, and keep-or-cancel advice on your cards, from Google’s Gemini.</p>' +
         '<div class="row-btns"><button class="btn" type="button" id="aiOn">Turn on…</button></div>') +
     '</section>';
@@ -243,7 +243,7 @@ function turnOn() {
   const canAccount = accountPossible();
   /* signing in is the main way where the site has Firebase; an own key is the alternative */
   const accountChoice = canAccount ? '<div class="ai-choice"><h3>Your Google account</h3>' +
-      '<p class="muted">Sign in with Google and use this site’s shared free allowance — no key to manage.' +
+      '<p class="muted">Sign in with Google and use this site’s shared free allowance. There is no key to look after.' +
       (ST.account && ST.account.signedIn() ? '' : ' You will be asked to sign in.') + '</p>' +
       '<button class="btn btn-primary" type="button" id="aiUseAccount">' + (ST.account && ST.account.signedIn() ? 'Use my Google account' : 'Sign in and use my Google account') + '</button></div>' : '';
   const keyChoice = '<div class="ai-choice"><h3>' + (canAccount ? 'Or your own Gemini API key' : 'Your own Gemini API key') + '</h3>' +
@@ -299,7 +299,7 @@ function wire() {
       ST.app.render();
       UI.toast('AI analysis is off.');
     } else if (id === 'aiShow') {
-      UI.openModal('What Gemini can see', '<p class="sub">The figures a review or question sends — nothing else from Subtrackr.</p>' +
+      UI.openModal('What Gemini can see', '<p class="sub">The figures a review or question sends, and nothing else.</p>' +
         '<pre class="ai-preview">' + ST.util.esc(JSON.stringify(ST.aidata.summary(ST.app.state), null, 2)) + '</pre>' +
         '<div class="modal-foot"><button class="btn btn-primary" type="button" data-close>Done</button></div>', { wide: true });
     }

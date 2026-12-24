@@ -59,6 +59,17 @@ function addCycle(s, cycle, anchorDay) {
   return ymd(d);
 }
 
+/* the occurrence before s, for a schedule anchored on anchorDay */
+function stepBack(s, cycle, anchorDay) {
+  const d = parseYmd(s);
+  if (!d) return s;
+  const months = { monthly: 1, quarterly: 3, semiannual: 6, yearly: 12 }[cycle];
+  if (cycle === 'weekly') d.setDate(d.getDate() - 7);
+  else if (cycle === 'fourweekly') d.setDate(d.getDate() - 28);
+  else addMonths(d, -(months || 12), anchorDay);
+  return ymd(d);
+}
+
 /* whole days from a to b — rounded, so a DST change can't make it 0.96 */
 function daysBetween(a, b) {
   const da = parseYmd(a), db = parseYmd(b);
@@ -118,6 +129,18 @@ function fmtDate(s, opts) {
   return d.toLocaleDateString('en-GB', opts || { day: 'numeric', month: 'short', year: 'numeric' });
 }
 
+/* 'Friday 25 December' */
+function fmtLong(s) { return fmtDate(s, { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', ''); }
+
+/* the way a person says a day that is close: today, tomorrow, Saturday, 4 January */
+function sayDay(s) {
+  const n = daysUntil(s);
+  if (n === 0) return 'today';
+  if (n === 1) return 'tomorrow';
+  if (n > 1 && n < 7) return fmtDate(s, { weekday: 'long' });
+  return fmtDate(s, { day: 'numeric', month: 'long' });
+}
+
 function fmtShort(s) { return fmtDate(s, { weekday: 'short', day: 'numeric', month: 'short' }); }
 
 function fmtMonth(key) { return fmtDate(key + '-01', { month: 'long', year: 'numeric' }); }
@@ -132,9 +155,9 @@ function relDay(n) {
 }
 
 ST.dates = { setToday: setToday, ymd: ymd, parseYmd: parseYmd, todayStr: todayStr, addDays: addDays,
-             addMonths: addMonths, addCycle: addCycle, daysBetween: daysBetween, daysUntil: daysUntil,
+             addMonths: addMonths, addCycle: addCycle, stepBack: stepBack, daysBetween: daysBetween, daysUntil: daysUntil,
              nextOnOrAfter: nextOnOrAfter, occurrences: occurrences, weekStart: weekStart,
              monthKey: monthKey, monthBounds: monthBounds, shiftMonth: shiftMonth,
-             fmtDate: fmtDate, fmtShort: fmtShort, fmtMonth: fmtMonth, relDay: relDay };
+             fmtDate: fmtDate, fmtShort: fmtShort, fmtLong: fmtLong, sayDay: sayDay, fmtMonth: fmtMonth, relDay: relDay };
 
 })(window.ST = window.ST || {});

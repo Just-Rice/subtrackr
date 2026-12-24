@@ -177,7 +177,7 @@ function savePrefs(settings) {
   try { localStorage.setItem(PREFS, JSON.stringify({ theme: settings.theme, textsize: settings.textsize })); } catch (e) { /* storage blocked */ }
 }
 
-const ICON = '<svg width="40" height="40" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="#0f7b4f"></rect><path d="M8 17.5c1.2 1.4 3 2 5 2 2.6 0 4.5-1.1 4.5-3s-1.7-2.5-4.5-3c-2.6-.5-4-1.2-4-2.9C9 8.8 10.8 8 13 8c1.7 0 3.2.5 4.3 1.6" fill="none" stroke="white" stroke-width="2" stroke-linecap="round"></path></svg>';
+const ICON = '<svg width="40" height="40" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="5" fill="#161412"></rect><path d="M8 17.5c1.2 1.4 3 2 5 2 2.6 0 4.5-1.1 4.5-3s-1.7-2.5-4.5-3c-2.6-.5-4-1.2-4-2.9C9 8.8 10.8 8 13 8c1.7 0 3.2.5 4.3 1.6" fill="none" stroke="#FFC9B8" stroke-width="2" stroke-linecap="round"></path></svg>';
 
 /* the lock screen; resolves with the decrypted saved state */
 function showLockScreen(envelope) {
@@ -193,8 +193,8 @@ function showLockScreen(envelope) {
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-labelledby', 'lockTitle');
   el.innerHTML = '<div class="lock-box">' + ICON +
-    '<h1 id="lockTitle">Subtrackr is locked</h1>' +
-    '<p class="sub">Your data on this device is encrypted. ' + (byPasskey ? 'Unlock it with your passkey.' : 'Enter your passphrase to open it.') + '</p>' +
+    '<h1 id="lockTitle">Locked.</h1>' +
+    '<p class="sub">Only you can open your bill. ' + (byPasskey ? 'Use your passkey.' : 'Type your passphrase.') + '</p>' +
     (byPasskey ? '<button class="btn btn-primary lock-main" type="button" data-unlock="passkey">Unlock with passkey</button>'
       : '<form data-form="passphrase"><label class="sr-only" for="lockPass">Passphrase</label><input id="lockPass" type="password" autocomplete="current-password" placeholder="Passphrase">' +
         '<button class="btn btn-primary" type="submit">Unlock</button></form>') +
@@ -263,21 +263,21 @@ function lockNow() {
   ST.store.saveNowAsync(ST.app.state).then(function () { location.reload(); });
 }
 
-/* ── Your data card ── */
+/* ── the Settings section ── */
 
 function showRecoveryCode(code) {
   const UI = ST.ui;
   return new Promise(function (resolve) {
-    UI.openModal('Save your recovery code',
-      '<p class="sub">If this passkey is ever lost or deleted, this code is the only other way to open Subtrackr’s data on this device. ' +
-        'Write it down or keep it in your password manager. It won’t be shown again.</p>' +
+    UI.openModal('Keep this code somewhere safe.',
+      '<p class="sub">If you ever lose your passkey or passphrase, this is the only other way in. ' +
+        'Write it down or put it in your password manager. We show it once.</p>' +
       '<p class="recovery-code" id="recoveryCode">' + ST.util.esc(code) + '</p>' +
       '<div class="row-btns" style="margin-top:0"><button class="btn btn-sm" type="button" id="copyCode">Copy</button></div>' +
       '<label class="check" style="margin-top:14px"><input type="checkbox" id="codeSaved"> I’ve saved it somewhere safe</label>' +
       '<div class="modal-foot"><button class="btn btn-primary" type="button" id="codeDone" disabled>Done</button></div>',
       { onClose: resolve });
     UI.$('#copyCode').addEventListener('click', function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { UI.toast('Copied.'); }, function () { /* select it by hand */ });
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(function () { UI.toast('Code copied.'); }, function () { UI.toast('Copying is blocked here. Press and hold the code to copy it.'); });
     });
     UI.$('#codeSaved').addEventListener('change', function (e) { UI.$('#codeDone').disabled = !e.target.checked; });
     UI.$('#codeDone').addEventListener('click', function () { UI.closeModal(true); });
@@ -287,18 +287,18 @@ function showRecoveryCode(code) {
 function cardHtml() {
   const on = enabled();
   const pk = passkeysPossible();
-  return '<section class="card" id="lockCard"><div class="card-head"><h2>Lock <span class="tag">Optional</span></h2></div>' +
+  return '<section class="card" id="lockCard"><div class="card-head"><h2>Lock</h2></div>' +
     (on
-      ? '<p class="muted" style="margin:0">Locked with ' + (method() === 'passkey' ? 'a passkey' : 'a passphrase') + '. Your data on this device is encrypted; ' +
-          'Subtrackr asks to be unlocked each time it opens and after five minutes in the background.</p>' +
+      ? '<p class="muted">Locked with ' + (method() === 'passkey' ? 'a passkey' : 'a passphrase') + '. What is saved here is encrypted, and ' +
+          'Subtrackr asks for it each time it opens and after five minutes in the background.</p>' +
         '<div class="row-btns"><button class="btn" type="button" id="lockNowBtn">Lock now</button>' +
           '<button class="btn" type="button" id="lockOffBtn">Turn the lock off</button></div>'
-      : '<p class="muted" style="margin:0">' + (pk
-          ? 'Lock Subtrackr on this device with a passkey — Face ID, Touch ID, Windows Hello or your phone. Your data here is encrypted and only the passkey, or a recovery code you keep, can open it.'
-          : 'Lock Subtrackr on this device with a passphrase. Your data here is encrypted and only the passphrase, or a recovery code you keep, can open it.') + '</p>' +
+      : '<p class="muted">' + (pk
+          ? 'Off. Lock it with a passkey, such as Face ID, Touch ID, Windows Hello or your phone. Then only the passkey, or a code you keep, can open what is saved here.'
+          : 'Off. Lock it with a passphrase. Then only the passphrase, or a code you keep, can open what is saved here.') + '</p>' +
         '<div class="row-btns">' +
-          (pk ? '<button class="btn btn-primary" type="button" id="lockPasskeyBtn">Lock with a passkey</button>' : '') +
-          '<button class="btn' + (pk ? ' btn-quiet' : ' btn-primary') + '" type="button" id="lockPassBtn">' + (pk ? 'Use a passphrase instead' : 'Lock with a passphrase') + '</button>' +
+          (pk ? '<button class="btn" type="button" id="lockPasskeyBtn">Lock with a passkey</button>' : '') +
+          '<button class="btn" type="button" id="lockPassBtn">' + (pk ? 'Use a passphrase instead' : 'Lock with a passphrase') + '</button>' +
         '</div>') +
     '</section>';
 }
@@ -322,8 +322,9 @@ function wire() {
     } else if (id === 'lockNowBtn') {
       lockNow();
     } else if (id === 'lockOffBtn') {
-      if (!confirm('Turn the lock off? Your data on this device will be saved unencrypted again.')) return;
-      disable().then(function () { rerender(); UI.toast('The lock is off.'); }).catch(fail);
+      UI.ask('Turn the lock off?', 'Anyone who can open this browser can then open your bill.', 'Turn it off').then(function (ok) {
+        if (ok) return disable().then(function () { rerender(); UI.toast('The lock is off.'); });
+      }).catch(fail);
     }
   });
 }

@@ -7,13 +7,15 @@
  * index.html so a new script cannot be left out.
  */
 
-const VERSION = 'subtrackr-v3-3';
+const VERSION = 'subtrackr-v4-0';
 
 const SHELL = [
   './',
   'index.html',
   'manifest.webmanifest',
   'css/styles.css',
+  'fonts/schibsted-grotesk-latin.woff2',
+  'fonts/schibsted-grotesk-latin-ext.woff2',
   'icons/icon-192.png',
   'icons/icon-512.png',
   'icons/maskable-512.png',
@@ -31,11 +33,14 @@ const SHELL = [
   'js/core/pricing.js',
   'js/core/store.js',
   'js/core/ledger.js',
+  'js/core/claims.js',
   'js/core/pricewatch.js',
   'js/core/cardvalue.js',
   'js/core/csv.js',
   'js/core/budgets.js',
   'js/core/advisor.js',
+  'js/core/bill.js',
+  'js/core/questions.js',
   'js/core/insights.js',
   'js/core/ics.js',
   'js/core/sync.js',
